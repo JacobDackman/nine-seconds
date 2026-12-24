@@ -61,6 +61,22 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
 
     private var still = 0
 
+    /** The tick that lights the ninth lantern in the replay, or -1 if none does. */
+    private var peak = -1
+
+    /** The lantern lit at that tick. */
+    var best = -1
+        private set
+
+    /** The replay takes its time around the ninth lantern. */
+    val slow get() = phase == Phase.SHOW && peak >= 0 && frame.tick in peak - SLOW_BEFORE..peak + SLOW_AFTER
+    private var step = 0
+
+    /** While time is slow, runners are on their way from the frame before: this far, from 0 to 1. */
+    val part get() = if (slow) (step + 1.0) / SLOW else 1.0
+    val earlier get() = reel.earlier
+    private var after = 0
+
     /** Nothing left to do for this runner, so time may fly. */
     val hurry: Boolean
         get() {
@@ -90,8 +106,11 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
                 if (since >= READ_TICKS && held == 0) next()
             }
             Phase.SHOW -> if (reel.done) {
-                if (since > TURN_TICKS + LINGER) enter(Phase.END)
-            } else advance()
+                if (++after > LINGER) enter(Phase.END)
+            } else {
+                step = (step + 1) % if (slow) SLOW else 1
+                if (step == 0) advance()
+            }
             Phase.END -> {}
         }
     }
@@ -126,6 +145,12 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
             enter(Phase.READY)
         } else if (warmUp) enter(Phase.END) else {
             me = -1
+            before!!.takenAt.let {
+                if (it.all { t -> t >= 0 }) {
+                    peak = it.max()
+                    best = it.indexOf(peak)
+                }
+            }
             reel = Reel(reel.map, reel.tracks)
             enter(Phase.SHOW)
         }
@@ -157,6 +182,10 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
         const val LINGER = TICKS_PER_SECOND
         const val WARM_LINGER = TICKS_PER_SECOND / 2
         const val HOLD_TICKS = 3 * TICKS_PER_SECOND / 4
+        /** How many times slower the replay gets, and for which ticks around the ninth lantern. */
+        const val SLOW = 4
+        const val SLOW_BEFORE = 34
+        const val SLOW_AFTER = 8
         const val STILL_TICKS = 2 * TICKS_PER_SECOND / 3
 
         /** Ticks before a new turn takes input, so that a key still held from the last one doesn't start it. */

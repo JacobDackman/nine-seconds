@@ -112,13 +112,20 @@ nav button { font-size: calc(var(--u) * 2.8); padding: calc(var(--u) * .4) calc(
 #watch b, #watch #banner-score { font: 400 calc(var(--u) * 2.8)/1 "Lilita One"; }
 #watch #banner-score { color: #d1501f; margin-right: calc(var(--u) * 1); }
 
-#end { align-items: center; justify-content: center; gap: calc(var(--u) * 2.4); background: rgb(140 210 245 / .62); text-align: center; }
+#end { padding-right: calc(var(--u) * 1.4); align-items: center; justify-content: center; gap: calc(var(--u) * 1.6); background: rgb(140 210 245 / .62); text-align: center; }
 .sheet { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 1.5); padding: calc(var(--u) * 2.6) calc(var(--u) * 3); min-height: calc(var(--u) * 41); box-shadow: 0 calc(var(--u) * .7) 0 var(--ink); }
 #score { font-size: calc(var(--u) * 11); color: var(--glow); -webkit-text-stroke: calc(var(--u) * 1.4) var(--ink); paint-order: stroke fill; }
 #verdict { font-size: calc(var(--u) * 3.6); }
-.crew { font-size: calc(var(--u) * 2.4); display: flex; align-items: center; gap: calc(var(--u) * 1.2); }
+.crew { font-size: calc(var(--u) * 2.4); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: calc(var(--u) * 1.2); }
 #detail { max-width: 30ch; font-size: calc(var(--u) * 1.8); }
-#code { width: calc(var(--u) * 26); height: calc(var(--u) * 26); image-rendering: pixelated; border-radius: calc(var(--u) * .8); }
+#end > .sheet:first-child { width: calc(var(--u) * 31); padding-inline: calc(var(--u) * 1.6); }
+#take { flex-direction: row; gap: calc(var(--u) * 2.4); padding: calc(var(--u) * 2); }
+#take > div { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1.6); width: calc(var(--u) * 21); }
+#take button { padding-inline: calc(var(--u) * .9); }
+#end button { white-space: nowrap; }
+#take > div > div { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * .8); }
+#photo { width: calc(var(--u) * 29.6); height: calc(var(--u) * 37); border: var(--line) solid var(--ink); border-radius: calc(var(--u) * .8); }
+#code { width: calc(var(--u) * 21); height: calc(var(--u) * 21); image-rendering: pixelated; border-radius: calc(var(--u) * .8); }
 
 menu { position: fixed; right: calc(var(--u) * 1); bottom: calc(var(--u) * 1); padding: 0; display: flex; flex-direction: column; gap: calc(var(--u) * .7); }
 menu button { width: calc(var(--u) * 4); height: calc(var(--u) * 4); padding: calc(var(--u) * .6) !important; }
@@ -190,6 +197,10 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   #start p { font-size: 3.8vw; }
   #aside { width: 86vw; }
   #end { flex-direction: column; overflow: auto; }
-  #end .sheet { min-height: 0; width: 88vw; }
+  #end { justify-content: flex-start; padding: 4vw 0 20vw; }
+  #end > .sheet, #end > .sheet:first-child { flex: none; min-height: 0; width: 88vw; }
+  #take { flex-direction: column; }
+  #take > div { width: auto; }
+  #photo { width: 80vw; height: 100vw; }
   #sides div { flex-direction: column; }
 }

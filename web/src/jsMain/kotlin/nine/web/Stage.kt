@@ -37,12 +37,16 @@ private const val NEAR_OWL = 8
 /** Floor and front of a walkway, then of each house. */
 private val ROOFS = listOf("#e3e6ee" to "#8e97b5", "#f9ecd2" to "#e0795a", "#e4f1e2" to "#3f9a94", "#f7dfd2" to "#d99a3d", "#e9e4f5" to "#8a7cc2", "#dceef3" to "#c96a7c")
 
+/** Ticks that a runner's name stays over a lantern in the replay. */
+private const val NAME_TICKS = 48
+
 /** Why the button did nothing, for each runner. */
 private val NOPES = listOf("No plate here", "No gap here", "No room to land", "", "")
 
 /** Draws a [Frame] on a canvas that fills the window, with the roofs inside [room]. */
 class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement) {
     private val pen = canvas.pen()
+    private val calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     private var map: GameMap? = null
     private var still = canvas(1, 1)
     private var sky = canvas(1, 1)
@@ -74,10 +78,12 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
      * [me] is the runner being played, or -1. [time] in seconds moves what isn't part of the game.
      * [trails] are the paths of earlier runners. Before a turn starts, [ready] are the lanterns that
      * earlier runners will light; arrows point at the others.
-     * [key] names the button, to be shown where it would do something.
+     * [key] names the button, to be shown where it would do something. With [names] each lantern calls out who lit it.
+     * In slow motion runners are only [part] of the way from the frame [earlier], and the view leans in on lantern [best].
      */
-    fun draw(f: Frame, me: Int, time: Double, trails: List<List<Pair<Int, Int>>>, ready: Set<Int>?, key: String?) {
+    fun draw(f: Frame, me: Int, time: Double, trails: List<List<Pair<Int, Int>>>, ready: Set<Int>?, key: String?, names: Boolean = false, earlier: Frame? = null, part: Double = 1.0, best: Int = -1) {
         fit(f.map)
+        lens(f, best.takeIf { earlier != null })
         pen.drawImage(sky, 0.0, 0.0, canvas.width.toDouble(), canvas.height.toDouble())
         pen.drawImage(still, 0.0, 0.0)
         pen.at(left, top, size) {
@@ -85,13 +91,88 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             lineJoin = CanvasLineJoin.ROUND
             for ((who, trail) in trails.withIndex()) trail(who, trail)
             ground(f, me, time)
-            standing(f, time)
+            standing(f, time, earlier, part)
             fogs(f, time)
             sparks(f)
+            if (names) names(f)
             if (ready != null) wanted(f, me, time, ready)
             overhead(f, me, time, key.takeIf { ready == null })
             if (f.asleep) finale(f, time)
         }
+    }
+
+    private var near = 1.0
+
+    private var target = 0
+
+    /** Leans in on lantern [on], or out again. */
+    private fun lens(f: Frame, on: Int?) {
+        if (on != null) target = on
+        near += ((if (on != null && !calm) 1.5 else 1.0) - near) * 0.07
+        if (near < 1.002) {
+            if (canvas.style.transform != "") canvas.style.transform = ""
+            return
+        }
+        val l = f.map.lights[target]
+        canvas.style.transformOrigin = "${100 * (left + l.x.tiles * size) / canvas.width}% ${100 * (top + l.y.tiles * size) / canvas.height}%"
+        canvas.style.transform = "scale($near)"
+    }
+
+    /** In the replay: the name of whoever lit a lantern jumps out of it. */
+    private fun Pen.names(f: Frame) {
+        for ((i, l) in f.map.lights.withIndex()) {
+            val age = f.tick - f.takenAt[i]
+            if (f.takenAt[i] < 0 || age > NAME_TICKS) continue
+            val grown = min(1.0, age / 6.0)
+            at(l.x.tiles.coerceIn(1.2, f.map.width - 1.2), l.y.tiles - 1.15 - 0.35 * grown, 0.4 + 0.6 * grown) {
+                globalAlpha = min(1.0, (NAME_TICKS - age) / 12.0)
+                rotate(if (i % 2 == 0) -0.06 else 0.06)
+                font = "0.95px 'Lilita One'"
+                textAlign = CanvasTextAlign.CENTER
+                strokeStyle = INK
+                lineWidth = 0.28
+                strokeText("${Runner.entries[f.takenBy[i]].label}!", 0.0, 0.0)
+                fillStyle = TINTS[f.takenBy[i]]
+                fillText("${Runner.entries[f.takenBy[i]].label}!", 0.0, 0.0)
+                globalAlpha = 1.0
+            }
+        }
+    }
+
+    /** A night picture with the shutter open for all nine seconds: every path the five ran, as light. [wide] is the width of a tile. */
+    fun exposure(on: Pen, x: Double, y: Double, wide: Double, f: Frame, trails: List<List<Pair<Int, Int>>>) = on.at(x, y, wide) {
+        val roofs = canvas(on.canvas.width, on.canvas.height)
+        roofs.pen().run {
+            at(x, y, wide) { roofs(f.map) }
+            // Night falls on what is there and leaves the sky between alone.
+            asDynamic().globalCompositeOperation = "source-atop"
+            fillStyle = "rgba(26,24,92,.68)"
+            fillRect(0.0, 0.0, roofs.width.toDouble(), roofs.height.toDouble())
+        }
+        save()
+        setTransform(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+        drawImage(roofs, 0.0, 0.0)
+        restore()
+        lineCap = CanvasLineCap.ROUND
+        lineJoin = CanvasLineJoin.ROUND
+        for (b in f.bridges) bridge(b.x.tiles, b.y.tiles, f.map.isSky(b.col - 1, b.row) && f.map.isSky(b.col + 1, b.row))
+        for ((i, l) in f.map.lights.withIndex()) if (f.takenAt[i] >= 0) glow(l.x.tiles, l.y.tiles, 2.1)
+        for ((who, trail) in trails.withIndex()) {
+            for ((color, width, alpha) in listOf(Triple(TINTS[who], 0.62, 0.28), Triple(TINTS[who], 0.3, 0.95), Triple("#fff", 0.1, 0.95))) {
+                globalAlpha = alpha
+                line(color, width) { for ((px, py) in trail) lineTo(px.tiles, py.tiles) }
+            }
+            globalAlpha = 1.0
+        }
+        standing(f, 0.0)
+    }
+
+    private fun Pen.glow(x: Double, y: Double, r: Double) {
+        val g = createRadialGradient(x, y, 0.0, x, y, r)
+        g.addColorStop(0.0, "rgba(255,205,60,.75)")
+        g.addColorStop(1.0, "rgba(255,205,60,0)")
+        fillStyle = g
+        fillRect(x - r, y - r, 2 * r, 2 * r)
     }
 
     /** Over the runner being played: the matches they still have, or why the button did nothing. */
@@ -393,13 +474,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             }
             restore()
         }
-        for ((i, l) in f.map.lights.withIndex()) if (f.takenAt[i] >= 0) {
-            val g = createRadialGradient(l.x.tiles, l.y.tiles, 0.0, l.x.tiles, l.y.tiles, 1.3)
-            g.addColorStop(0.0, "rgba(255,205,60,.75)")
-            g.addColorStop(1.0, "rgba(255,205,60,0)")
-            fillStyle = g
-            fillRect(l.x.tiles - 1.3, l.y.tiles - 1.3, 2.6, 2.6)
-        }
+        for ((i, l) in f.map.lights.withIndex()) if (f.takenAt[i] >= 0) glow(l.x.tiles, l.y.tiles, 1.3)
         if (me >= 0) aim(f, me, time)
         f.runners.getOrNull(me)?.let { b ->
             val pulse = 0.04 * sin(time * 6)
@@ -445,7 +520,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
     }
 
     /** Everything that stands up, from the back row to the front. */
-    private fun Pen.standing(f: Frame, time: Double) {
+    private fun Pen.standing(f: Frame, time: Double, earlier: Frame? = null, part: Double = 1.0) {
         val m = f.map
         val things = mutableListOf<Pair<Double, Pen.() -> Unit>>()
         fun put(x: Double, y: Double, draw: Pen.() -> Unit) {
@@ -468,7 +543,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         }
         for (w in f.weights) put(w.x.tiles, w.y.tiles + 0.2) { weight() }
         for (d in f.decoys) put(d.x.tiles, d.y.tiles + 0.2) { at(0.0, 0.0, FIGURE) { decoy(time, d.left / 60.0) } }
-        for (b in f.runners) put(b.x.tiles, b.y.tiles + 0.22) {
+        for (b in f.runners) put(way(earlier?.runners?.get(b.who)?.x, b.x, part), way(earlier?.runners?.get(b.who)?.y, b.y, part) + 0.22) {
             val out = b.caughtAt >= 0
             val air = when {
                 b.leap > 0 -> sin(PI * b.leap / LEAP_TICKS) * 0.8
@@ -483,6 +558,8 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         things.sortBy { it.first }
         for ((_, draw) in things) draw()
     }
+
+    private fun way(from: Int?, to: Int, part: Double) = ((from ?: to) + (to - (from ?: to)) * part) / TILE
 
     private fun Pen.alarm(full: Double) {
         inked("#fff", 0.05) { oval(0.0, 0.0, 0.2) }

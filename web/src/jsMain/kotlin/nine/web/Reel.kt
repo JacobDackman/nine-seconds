@@ -13,6 +13,9 @@ class Reel(val map: GameMap, val tracks: List<Track>) {
     val done get() = world.done
     val last get() = frames.last()
 
+    /** The frame before the one on show. */
+    val earlier get() = frames[(at - 1).coerceAtLeast(0)]
+
     /** Plays one more tick. */
     fun advance() {
         world.step()
@@ -22,6 +25,12 @@ class Reel(val map: GameMap, val tracks: List<Track>) {
 
     fun windTo(tick: Int) {
         at = tick.coerceIn(0, frames.lastIndex)
+    }
+
+    /** Plays the rest at once and stops at the best moment for a picture: just after a ninth lantern, or at the end. */
+    fun photo(): Frame {
+        while (!done) advance()
+        return if (last.asleep) frames[(last.takenAt.max() + 12).coerceAtMost(frames.lastIndex)] else last
     }
 
     /** Where each runner has been, a point every tenth of a second. */

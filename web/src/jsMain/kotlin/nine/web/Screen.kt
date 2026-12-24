@@ -68,6 +68,7 @@ class Screen(private val app: App) {
         click("before") { app.pick(app.map - 1) }
         click("after") { app.pick(app.map + 1) }
         click("share") { share() }
+        click("keep") { keep() }
         click("mute") { app.sound.muted = !app.sound.muted }
         for (i in 1..2) click("side-$i") {
             app.side = i
@@ -109,7 +110,8 @@ class Screen(private val app: App) {
             Input.Kind.PAD -> "Press"
             Input.Kind.TOUCH -> "Tap"
         }
-        stage.draw(f, if (game?.over == true) -1 else game?.me ?: -1, time, if (ready) game!!.trails else emptyList(), if (ready) game!!.sure else null, key)
+        stage.draw(f, if (game?.over == true) -1 else game?.me ?: -1, time, if (ready) game!!.trails else emptyList(), if (ready) game!!.sure else null, key,
+            names = game?.phase == Game.Phase.SHOW || app.place == App.Place.WATCH, earlier = game?.takeIf { it.slow }?.earlier, part = game?.part ?: 1.0, best = game?.best ?: -1)
         find("mute").classList.toggle("off", app.sound.muted)
         status(f, game)
         when (app.place) {
@@ -269,19 +271,36 @@ class Screen(private val app: App) {
                 if (caught.isEmpty()) null else "Caught: ${names(caught)}.",
             ).joinToString(" "))
             find("perfect").hidden = e.lights == LIGHTS
-            say("share", "Share the link")
+            say("share", "Share")
             code(e, find("code") as HTMLCanvasElement)
+            val small = canvas(1, 1).also { code(e, it, 1) }.takeIf { it.width > 1 }
+            shot = photo(e, stage, small)
+            (find("photo") as HTMLCanvasElement).run {
+                width = shot!!.width
+                height = shot!!.height
+                pen().drawImage(shot!!, 0.0, 0.0)
+            }
+            // Ready before it is asked for: a share sheet only opens straight from a press.
+            shot!!.toBlob({ picture = it }, "image/png")
         }
+    }
+
+    /** The picture of the last run, and the same as a file. */
+    private var shot: HTMLCanvasElement? = null
+    private var picture: Blob? = null
+
+    private fun keep() {
+        val e = app.result ?: return
+        download(picture ?: return, "nine-seconds-${e.lights}-of-$LIGHTS.png")
     }
 
     private fun link(e: Entry) = window.location.href.substringBefore('#').substringBefore('?') + "#" + e.code
 
     /** Draws a run's code. A run too long for any code leaves the space empty, never somebody else's code. */
-    private fun code(e: Entry, on: HTMLCanvasElement) {
+    private fun code(e: Entry, on: HTMLCanvasElement, dot: Int = 6) {
         val qr = QrCode.of(link(e))?.takeIf { it.version <= EASY_VERSION } ?: QrCode.of(link(e), QrCode.Level.LOW)
         on.hidden = qr == null
         if (qr == null) return
-        val dot = 6
         on.width = (qr.size + 8) * dot
         on.height = on.width
         on.pen().run {
@@ -303,6 +322,13 @@ class Screen(private val app: App) {
                 val what = js("({})")
                 what.text = said
                 what.url = link(e)
+                picture?.let {
+                    val name = js("({ type: 'image/png' })")
+                    val files = arrayOf(js("(b, n, t) => new File([b], n, t)")(it, "nine-seconds.png", name))
+                    val some = js("({})")
+                    some.files = files
+                    if (nav.canShare != undefined && nav.canShare(some) as Boolean) what.files = files
+                }
                 // Closing the share sheet counts as an error; there is nothing to do about it.
                 nav.share(what).catch { _: dynamic -> }
             } else nav.clipboard.writeText("$said ${link(e)}").then({ _: dynamic -> say("share", "Link copied") }, { _: dynamic -> say("share", "Scan the code instead") })
@@ -311,10 +337,12 @@ class Screen(private val app: App) {
         }
     }
 
-    private fun save() {
+    private fun save() = download(Blob(arrayOf(app.board.table(app.booth.sides)), BlobPropertyBag("text/csv")), "nine-seconds.csv")
+
+    private fun download(what: Blob, name: String) {
         val a = document.createElement("a").asDynamic()
-        a.href = URL.createObjectURL(Blob(arrayOf(app.board.table(app.booth.sides)), BlobPropertyBag("text/csv")))
-        a.download = "nine-seconds.csv"
+        a.href = URL.createObjectURL(what)
+        a.download = name
         a.click()
     }
 
