@@ -23,8 +23,8 @@ private val POWERS = mapOf(
     Runner.BRICK to "Leaves a brick on a plate, so its gate stays open.",
     Runner.SPAN to "Lays a bridge over a gap, for everyone.",
     Runner.BOLT to "Leaps over gaps.",
-    Runner.MIST to "Makes fog. For 4 seconds, no owl sees through it.",
-    Runner.JIG to "Leaves a dancing dummy. For 4 seconds, no owl looks away.",
+    Runner.MIST to "Makes fog. For 4 seconds, it blinds owls.",
+    Runner.JIG to "Leaves a dummy. For 4 seconds, owls stare at it.",
 )
 
 /** What the button does, in a word. */
@@ -67,6 +67,7 @@ class Screen(private val app: App) {
         find("logo").addEventListener("pointerdown", { held = window.setTimeout({ staff.open() }, LONG_PRESS) })
         for (end in listOf("pointerup", "pointerleave", "pointercancel")) find("logo").addEventListener(end, { window.clearTimeout(held) })
         click("skip") { if (app.game?.warmUp == true) app.begin() else app.game?.skip() }
+        click("go") { app.game?.go() }
         click("redo") { app.game?.redo() }
         click("rename") { app.rename() }
         click("perfect") { app.showPerfect() }
@@ -180,18 +181,19 @@ class Screen(private val app: App) {
                 game.news.lost.isNotEmpty() -> "But this time an owl saw ${names(game.news.lost)}."
                 game.news.again.isNotEmpty() -> "${names(game.news.again)} got a little further. Then an owl saw them after all."
                 game.news.saved.isNotEmpty() -> "You saved ${names(game.news.saved)} from the owl!"
+                game.lastWord -> "Redo this last turn, or watch all five at once."
                 next == null -> "Everybody watch."
                 else -> "$me will do all of that again beside you."
             })
             say("call-pass", when {
                 game.warmUp -> ""
-                game.lastWord -> "$lit of $LIGHTS are lit. Take one turn again, or watch all five at once.".takeIf { game.news.out } ?: "Take one turn again, or watch all five at once."
-                next == null -> ""
+                next == null -> if (game.lastWord && game.news.out) "$lit of $LIGHTS are lit." else ""
                 game.news.out -> "A later runner can still save $me. Next: ${next.label}"
                 game.me == 0 -> "Playing with friends? Swap now."
                 else -> ""
             })
         }
+        find("go").hidden = !(on && game.lastWord)
         find("redo").hidden = !game.mayRedo
         if (game.mayRedo) {
             val again = Runner.entries[if (on) game.me else game.me - 1].label

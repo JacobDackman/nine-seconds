@@ -161,6 +161,11 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
         if (phase == Phase.PLAY && before != null && frame.runners.any { frame.safe(it, before!!) == SAVED_AFTER }) sound.saved()
     }
 
+    /** No more redo: on to the replay. */
+    fun go() {
+        if (lastWord && since > REWIND_TICKS) next()
+    }
+
     /** Straight to the score. */
     fun skip() {
         if (phase != Phase.SHOW) return
