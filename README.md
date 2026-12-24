@@ -15,7 +15,7 @@ Made for *Sky's the Limit 2026* by Cloud9 and JetBrains, category Event Mini Gam
 - **A crew takes about two minutes.** One person can play all five runners, or five friends take one each.
 - **Nobody has to explain it.** A warm-up of about ten seconds teaches the whole idea by playing it.
 - **It draws a crowd.** While nobody plays, the title shows a run being built up from one runner to five.
-- **People take it home.** The score screen has a picture of the run, drawn as light trails, and a QR code. The code
+- **People take it home.** The score screen has a picture of the run, drawn as light trails, the same as a short video clip, and a QR code. The code
   holds the run itself, every step of it, so a phone can replay it and try to beat it. There is no server and no
   account, and nothing about the player is collected.
 - **It survives bad Wi-Fi.** After the first visit the page works without a network.

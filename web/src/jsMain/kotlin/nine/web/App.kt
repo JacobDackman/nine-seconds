@@ -1,13 +1,7 @@
 package nine.web
 
 import kotlinx.browser.window
-import nine.Crews
-import nine.LIGHTS
-import nine.MAPS
-import nine.PROOFS
-import nine.Replay
-import nine.TICKS_PER_SECOND
-import nine.WAYS
+import nine.*
 import kotlin.js.Date
 import kotlin.random.Random
 

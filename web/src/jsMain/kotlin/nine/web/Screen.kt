@@ -2,13 +2,8 @@ package nine.web
 
 import kotlinx.browser.document
 import kotlinx.browser.window
-import nine.CIRCLE
-import nine.LIGHTS
-import nine.MAPS
-import nine.QrCode
-import nine.Runner
-import nine.TICKS_PER_SECOND
-import nine.TURN_TICKS
+import nine.*
+import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
@@ -75,6 +70,7 @@ class Screen(private val app: App) {
         click("after") { app.pick(app.map + 1) }
         click("share") { share() }
         click("keep") { keep() }
+        click("film") { keepFilm() }
         click("mute") { app.sound.muted = !app.sound.muted }
         for (i in 1..2) click("side-$i") {
             app.side = i
@@ -113,7 +109,6 @@ class Screen(private val app: App) {
         root.classList.toggle("warm", game?.warmUp == true)
         root.classList.toggle("first", game?.warmUp == true && game.me == 0)
         root.classList.toggle("slow", game?.slow == true)
-        val ready = game?.phase == Game.Phase.READY
         val key = when (app.input.kind) {
             Input.Kind.KEYS -> "Space"
             Input.Kind.PAD -> "Press"
@@ -123,6 +118,10 @@ class Screen(private val app: App) {
             names = game?.phase == Game.Phase.SHOW || app.place == App.Place.WATCH, earlier = game?.takeIf { it.slow }?.earlier, part = game?.part ?: 1.0, best = game?.best ?: -1)
         find("mute").classList.toggle("off", app.sound.muted)
         status(f, game)
+        if (app.place != App.Place.END) {
+            clip?.stop()
+            clip = null
+        }
         when (app.place) {
             App.Place.TITLE -> title()
             App.Place.WATCH -> banner()
@@ -131,7 +130,7 @@ class Screen(private val app: App) {
                 call(game!!)
                 if (game.me >= 0) card(game)
             }
-            App.Place.END -> end()
+            App.Place.END -> end(time)
         }
     }
 
@@ -148,7 +147,7 @@ class Screen(private val app: App) {
             li.classList.toggle("goal", goal != null && i == goal.lights - 1)
             if (i < by.size) li.style.setProperty("--by", TINTS[by[i]])
         }
-        say("target", goal?.let { if (it.lights == LIGHTS) "To beat: 9 with ${seconds(it.left)} s left" else "To beat: ${it.lights} by ${it.crew}" }.orEmpty())
+        say("target", goal?.let { if (it.lights == LIGHTS) "To beat: 9 with ${seconds(it.left)}\u00a0s left" else "To beat: ${it.lights} by ${it.crew}" }.orEmpty())
         for ((i, li) in team.withIndex()) {
             li.hidden = i >= f.map.starts.size
             li.classList.toggle("now", i == game?.me)
@@ -248,7 +247,7 @@ class Screen(private val app: App) {
             for (e in best) add(find("board"), "li").also { li ->
                 add(li, "b").textContent = e.crew
                 add(li, "span").textContent = "${e.lights} of $LIGHTS"
-                add(li, "small").textContent = if (e.lights == LIGHTS) "${seconds(e.left)} s left" else ""
+                add(li, "small").textContent = if (e.lights == LIGHTS) "${seconds(e.left)}\u00a0s left" else ""
             }
         }
         tally(1)
@@ -290,7 +289,7 @@ class Screen(private val app: App) {
         say("beat", if (app.perfect) "Play" else "Beat it")
     }
 
-    private fun end() {
+    private fun end(time: Double) {
         val e = app.result ?: return
         tally(2)
         changed("end", e.code) {
@@ -313,7 +312,7 @@ class Screen(private val app: App) {
                     else -> "${goal.crew} still lead with ${goal.lights}" + if (goal.lights == e.lights) ", only faster." else "."
                 },
                 if (rank == 1) "Best run on ${MAPS[e.replay.map].name} today." else "Number $rank on ${MAPS[e.replay.map].name} today.",
-                if (e.lights == LIGHTS) "${seconds(e.left)} s left on the clock." else null,
+                if (e.lights == LIGHTS) "${seconds(e.left)}\u00a0s left on the clock." else null,
                 if (caught.isEmpty()) null else "Caught: ${names(caught)}.",
             ).joinToString(" "))
             find("perfect").hidden = e.lights == LIGHTS
@@ -325,20 +324,52 @@ class Screen(private val app: App) {
             say("keep", "Save picture")
             code(e, find("code") as HTMLCanvasElement)
             val small = canvas(1, 1).also { code(e, it, 1) }.takeIf { it.width > 1 }
-            shot = photo(e, stage, small)
-            (find("photo") as HTMLCanvasElement).run {
-                width = shot!!.width
-                height = shot!!.height
-                pen().drawImage(shot!!, 0.0, 0.0)
-            }
+            shot = Poster(e, stage, small).let { p -> canvas(p.width, p.height).also { p.finish(it.pen()) } }
+            hang(shot!!)
             // Ready before it is asked for: a share sheet only opens straight from a press.
             shot!!.toBlob({ picture = it }, "image/png")
+            film = null
+            clip?.stop()
+            clip = Clip.of(e, stage, small, app.sound) {
+                film = it
+                say("film-text", "Save clip")
+            }
+            find("film").hidden = clip == null
+            say("film-text", "Making a clip")
         }
+        // The picture on the page comes about once more while it is being filmed.
+        clip?.let { if (it.show(time)) hang(if (it.progress < 1) it.canvas else shot!!) }
+        find("film").style.setProperty("--held", "${((clip?.progress ?: 0.0) * 100).toInt().coerceAtMost(100)}%")
+        (find("film") as HTMLButtonElement).disabled = film == null
+    }
+
+    /** Puts a picture in the frame beside the score. */
+    private fun hang(what: HTMLCanvasElement) = (find("photo") as HTMLCanvasElement).run {
+        if (width != what.width) {
+            width = what.width
+            height = what.height
+        }
+        pen().drawImage(what, 0.0, 0.0)
     }
 
     /** The picture of the last run, and the same as a file. */
     private var shot: HTMLCanvasElement? = null
     private var picture: Blob? = null
+
+    /** The run as a short film, once it is made. */
+    private var clip: Clip? = null
+    private var film: Blob? = null
+
+    private fun keepFilm() {
+        val e = app.result ?: return
+        val what = film ?: return
+        val name = "nine-seconds-${e.lights}-of-$LIGHTS.${if (what.type == "video/mp4") "mp4" else "webm"}"
+        // A phone keeps films from its share sheet, not from a download.
+        if (app.input.kind != Input.Kind.TOUCH || !send(what, name)) {
+            download(what, name)
+            say("film-text", "Saved")
+        }
+    }
 
     private fun keep() {
         val e = app.result ?: return
@@ -374,19 +405,28 @@ class Screen(private val app: App) {
                 val what = js("({})")
                 what.text = said
                 what.url = link(e)
-                picture?.let {
-                    val name = js("({ type: 'image/png' })")
-                    val files = arrayOf(js("(b, n, t) => new File([b], n, t)")(it, "nine-seconds.png", name))
-                    val some = js("({})")
-                    some.files = files
-                    if (nav.canShare != undefined && nav.canShare(some) as Boolean) what.files = files
-                }
+                val some = picture?.let { attached(it, "nine-seconds.png") }
+                if (some != null) what.files = some.files
                 // Closing the share sheet counts as an error; there is nothing to do about it.
                 nav.share(what).catch { _: dynamic -> }
             } else nav.clipboard.writeText("$said ${link(e)}").then({ _: dynamic -> say("share", "Link copied") }, { _: dynamic -> copy("$said ${link(e)}") })
         } catch (_: Throwable) {
             copy("$said ${link(e)}")
         }
+    }
+
+    /** Something to hand to the share sheet with a file in it, or null if this device takes none. */
+    private fun attached(what: Blob, name: String): dynamic {
+        val nav = window.navigator.asDynamic()
+        val some = js("({})")
+        some.files = arrayOf(js("(b, n) => new File([b], n, { type: b.type })")(what, name))
+        return if (nav.canShare != undefined && nav.canShare(some) as Boolean) some else null
+    }
+
+    private fun send(what: Blob, name: String): Boolean {
+        val some = attached(what, name) ?: return false
+        window.navigator.asDynamic().share(some).catch { _: dynamic -> }
+        return true
     }
 
     /** The old way to copy, for pages that may not use the new one. */

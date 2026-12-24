@@ -132,6 +132,9 @@ nav button { font-size: calc(var(--u) * 2.8); padding: calc(var(--u) * .4) calc(
 #end > .sheet:first-child { width: calc(var(--u) * 31); padding-inline: calc(var(--u) * 1.6); }
 #take { flex-direction: row; gap: calc(var(--u) * 2.4); padding: calc(var(--u) * 2); }
 #take > div { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1.6); width: calc(var(--u) * 21); }
+#film { --held: 0%; background: linear-gradient(90deg, var(--glow) var(--held), #fff var(--held)); }
+#film:not(:disabled) { background: #fff; }
+#film:active { background: var(--glow); }
 #take button { padding-inline: calc(var(--u) * .9); }
 #end button { white-space: nowrap; }
 #next { width: 100%; font-size: calc(var(--u) * 2.5); padding-inline: calc(var(--u) * .5); }

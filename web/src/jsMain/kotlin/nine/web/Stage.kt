@@ -1,35 +1,9 @@
 package nine.web
 
-import nine.CATCH_TICKS
-import nine.DECOY_RANGE
-import nine.DECOY_TICKS
-import nine.FOG_TICKS
-import nine.LEAP_LENGTH
-import nine.cosine
-import nine.sine
-import nine.FOG_RADIUS
-import nine.GameMap
-import nine.LEAP_TICKS
-import nine.Runner
-import nine.SIGHT
-import nine.Spot
-import nine.TILE
-import nine.World
-import org.w3c.dom.CanvasLineCap
-import org.w3c.dom.CanvasLineJoin
-import org.w3c.dom.CanvasTextAlign
-import org.w3c.dom.CENTER
-import org.w3c.dom.HTMLCanvasElement
-import org.w3c.dom.HTMLElement
-import org.w3c.dom.ROUND
 import kotlinx.browser.window
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.hypot
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.sin
+import nine.*
+import org.w3c.dom.*
+import kotlin.math.*
 import kotlin.random.Random
 
 private const val HEDGE = 0.42
@@ -106,20 +80,20 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         pen.at(left, top, size) {
             lineCap = CanvasLineCap.ROUND
             lineJoin = CanvasLineJoin.ROUND
-            if (ready) for ((who, trail) in game!!.trails.withIndex()) trail(who, trail)
+            if (ready) for ((who, trail) in game.trails.withIndex()) trail(who, trail)
             ground(f, me, time)
             standing(f, time, earlier, part)
             fogs(f, time)
             sparks(f)
             if (names) names(f)
             if (ready) {
-                wanted(f, me, time, game!!.before)
+                wanted(f, me, time, game.before)
                 for (c in game.catches) at(c.x.tiles, c.y.tiles - 0.5) { seen() }
             }
             if (game != null && (ready || game.phase == Game.Phase.PLAY)) promised(f, game.before)
             if (ready && me == Runner.BRICK.ordinal) pairs(f.map)
             if (game != null && game.phase == Game.Phase.PLAY) game.before?.let { changes(f, it, me) }
-            overhead(f, me, time, key.takeIf { !ready }, ready)
+            overhead(f, me, time, key.takeIf { !ready })
             if (f.asleep) finale(f, time)
         }
     }
@@ -163,23 +137,21 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         }
     }
 
-    /** A night picture with the shutter open for all nine seconds: every path the five ran, as light. [wide] is the width of a tile. */
-    fun exposure(on: Pen, x: Double, y: Double, wide: Double, f: Frame, trails: List<List<Pair<Int, Int>>>) = on.at(x, y, wide) {
-        val roofs = canvas(on.canvas.width, on.canvas.height)
-        roofs.pen().run {
-            at(x, y, wide) { roofs(f.map) }
-            // Night falls on what is there and leaves the sky between alone.
-            asDynamic().globalCompositeOperation = "source-atop"
-            fillStyle = "rgba(26,24,92,.68)"
-            fillRect(0.0, 0.0, roofs.width.toDouble(), roofs.height.toDouble())
-        }
-        save()
-        setTransform(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
-        drawImage(roofs, 0.0, 0.0)
-        restore()
+    /** The roofs of [m] by night, on a picture as large as [like]. */
+    fun night(m: GameMap, like: Pen, x: Double, y: Double, wide: Double) = canvas(like.canvas.width, like.canvas.height).also { it.pen().run {
+        at(x, y, wide) { roofs(m) }
+        // Night falls on what is there and leaves the sky between alone.
+        asDynamic().globalCompositeOperation = "source-atop"
+        fillStyle = "rgba(26,24,92,.68)"
+        fillRect(0.0, 0.0, canvas.width.toDouble(), canvas.height.toDouble())
+    } }
+
+    /** What a camera sees by night with its shutter open: every path the five ran, as light. [live] while they still run. */
+    fun exposure(on: Pen, x: Double, y: Double, wide: Double, f: Frame, trails: List<List<Pair<Int, Int>>>, live: Boolean) = on.at(x, y, wide) {
         lineCap = CanvasLineCap.ROUND
         lineJoin = CanvasLineJoin.ROUND
-        bridges(f)
+        val time = f.tick.toDouble() / TICKS_PER_SECOND
+        if (live) ground(f, -1, time) else bridges(f)
         for ((i, l) in f.map.lights.withIndex()) if (f.takenAt[i] >= 0) glow(l.x.tiles, l.y.tiles, 2.1)
         for ((who, trail) in trails.withIndex()) {
             for ((color, width, alpha) in listOf(Triple(TINTS[who], 0.62, 0.28), Triple(TINTS[who], 0.3, 0.95), Triple("#fff", 0.1, 0.95))) {
@@ -188,7 +160,11 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             }
             globalAlpha = 1.0
         }
-        standing(f, 0.0)
+        standing(f, if (live) time else 0.0)
+        if (live) {
+            fogs(f, time)
+            names(f)
+        }
     }
 
     private fun Pen.glow(x: Double, y: Double, r: Double) {
@@ -200,7 +176,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
     }
 
     /** Over the runner being played: the matches they still have, or why the button did nothing. */
-    private fun Pen.overhead(f: Frame, me: Int, time: Double, key: String?, ready: Boolean) {
+    private fun Pen.overhead(f: Frame, me: Int, time: Double, key: String?) {
         val b = f.runners.getOrNull(me) ?: return
         if (b.leap > 0) return
         if (b.nopeAt >= 0 && f.tick - b.nopeAt < 50) {

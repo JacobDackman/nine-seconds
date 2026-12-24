@@ -1,49 +1,76 @@
 package nine.web
 
-import nine.CIRCLE
-import nine.LIGHTS
-import nine.MAPS
-import nine.Runner
-import nine.World
-import org.w3c.dom.CENTER
-import org.w3c.dom.CanvasLineJoin
-import org.w3c.dom.CanvasTextAlign
-import org.w3c.dom.HTMLCanvasElement
-import org.w3c.dom.LEFT
-import org.w3c.dom.RIGHT
-import org.w3c.dom.ROUND
+import nine.*
+import org.w3c.dom.*
 import kotlin.random.Random
 
-private const val WIDE = 1080
-private const val HIGH = 1350
+/**
+ * A run as one picture to keep and to post: the paths of all five, the score, and the code that lets others play
+ * against it. The same picture can also be watched as it comes about. [scale] is its size, 1 being 1080 by 1350.
+ */
+class Poster(private val run: Entry, private val stage: Stage, private val code: HTMLCanvasElement?, private val scale: Double = 1.0) {
+    private val map = MAPS[run.replay.map]
+    private val reel = Reel(map, run.replay.tracks)
+    private val best = reel.photo()
+    private val trails = reel.trails()
+    private val said = boast(run)
+    private val tile = (WIDE - 70.0) / map.width
+    private val left = (WIDE - map.width * tile) / 2
+    val width = (WIDE * scale).toInt()
+    val height = (HIGH * scale).toInt()
 
-/** A run as one picture to keep and to post: the paths of all five, the score, and the code that lets others play against it. */
-fun photo(run: Entry, stage: Stage, code: HTMLCanvasElement?): HTMLCanvasElement {
-    val map = MAPS[run.replay.map]
-    val reel = Reel(map, run.replay.tracks)
-    val frame = reel.photo()
-    return canvas(WIDE, HIGH).also { it.pen().run {
-        val middle = WIDE / 2.0
-        fillStyle = createLinearGradient(0.0, 0.0, 0.0, HIGH.toDouble()).apply {
-            addColorStop(0.0, "#1a1c4e")
-            addColorStop(0.5, "#5a4a9c")
-            addColorStop(0.8, "#e58a8a")
-            addColorStop(1.0, "#ffc98a")
-        }
-        fillRect(0.0, 0.0, WIDE.toDouble(), HIGH.toDouble())
+    /** All that never changes. */
+    private val ground = canvas(width, height).also { it.pen().run {
+        val sky = createLinearGradient(0.0, 0.0, 0.0, height.toDouble())
+        for ((at, color) in listOf(0.0 to "#1a1c4e", 0.5 to "#5a4a9c", 0.8 to "#e58a8a", 1.0 to "#ffc98a")) sky.addColorStop(at, color)
+        fillStyle = sky
+        fillRect(0.0, 0.0, width.toDouble(), height.toDouble())
         val random = Random(9)
         fillStyle = "rgba(255,255,255,.8)"
-        repeat(70) { fillRect(random.nextDouble() * WIDE, random.nextDouble() * 420, 3.0, 3.0) }
+        repeat(70) { fillRect(random.nextDouble() * width, random.nextDouble() * 420 * scale, 3 * scale, 3 * scale) }
+        drawImage(stage.night(map, this, left * scale, TOP * scale, tile * scale), 0.0, 0.0)
+        if (code != null) {
+            asDynamic().imageSmoothingEnabled = false
+            // Every dot of the code gets the same whole number of points, or phones can't read it.
+            val side = code.width * maxOf(1, (262 * scale).toInt() / code.width)
+            drawImage(code, (width - (45 * scale).toInt() - side).toDouble(), (height - (62 * scale).toInt() - side).toDouble(), side.toDouble(), side.toDouble())
+        }
+        scale(scale, scale)
+        font = "800 34px Figtree"
+        fillStyle = INK
+        textAlign = CanvasTextAlign.LEFT
+        fillText("Nine Seconds, ${map.name}", 45.0, HIGH - 30.0)
+        textAlign = CanvasTextAlign.RIGHT
+        fillText("Can you beat it?", WIDE - 45.0, HIGH - 30.0)
+    } }
 
+    /** The finished picture. */
+    fun finish(on: Pen) = paint(on, best, trails, said, live = false)
+
+    /** The picture as it is at [tick] of the run. */
+    fun watch(on: Pen, tick: Int) {
+        val f = at(tick)
+        val paths = trails.mapIndexed { who, trail -> trail.take(tick / Reel.TRAIL_TICKS + 1) + (f.runners[who].x to f.runners[who].y) }
+        paint(on, f, paths, "Five runs, the same nine seconds: ${seconds(TURN_TICKS - tick)} s left", live = true)
+    }
+
+    fun at(tick: Int): Frame {
+        reel.windTo(tick)
+        return reel.frame
+    }
+
+    private fun paint(on: Pen, f: Frame, paths: List<List<Pair<Int, Int>>>, line: String, live: Boolean) = on.run {
+        drawImage(ground, 0.0, 0.0)
+        save()
+        scale(scale, scale)
         lineJoin = CanvasLineJoin.ROUND
-        title("${run.lights} of $LIGHTS", middle, 176.0, 170, GLOW, 30.0)
+        val middle = WIDE / 2.0
+        title("${f.takenAt.count { it >= 0 }} of $LIGHTS", middle, 176.0, 170, GLOW, 30.0)
         title(run.crew, middle, 250.0, 60, PAPER, 14.0)
         font = "800 34px Figtree"
         fillStyle = "#fff"
-        fillText(boast(run), middle, 312.0)
-
-        val tile = (WIDE - 70.0) / map.width
-        stage.exposure(this, (WIDE - map.width * tile) / 2, 374.0, tile, frame, reel.trails())
+        fillText(line, middle, 312.0)
+        stage.exposure(this, left, TOP, tile, f, paths, live)
 
         // Who lit how many.
         val bottom = 1165.0
@@ -53,23 +80,21 @@ fun photo(run: Entry, stage: Stage, code: HTMLCanvasElement?): HTMLCanvasElement
             val x = first + who.ordinal * step
             at(x, bottom, 150.0) { runner(who.ordinal, CIRCLE / 8, 0.0, false) }
             title(who.label, x, bottom + 54, 42, TINTS[who.ordinal], 11.0)
-            val lit = frame.takenBy.indices.count { frame.takenAt[it] >= 0 && frame.takenBy[it] == who.ordinal }
+            val lit = f.takenBy.indices.count { f.takenAt[it] >= 0 && f.takenBy[it] == who.ordinal }
             for (k in 0 until lit) at(x + (k - (lit - 1) / 2.0) * 34, bottom + 92) {
                 inked(GLOW, 5.0) { oval(0.0, 0.0, 12.0) }
             }
         }
-        if (code != null) {
-            asDynamic().imageSmoothingEnabled = false
-            val side = code.width * maxOf(1, 262 / code.width).toDouble()
-            drawImage(code, WIDE - 45 - side, HIGH - 62 - side, side, side)
-        }
-        font = "800 34px Figtree"
-        fillStyle = INK
-        textAlign = CanvasTextAlign.LEFT
-        fillText("Nine Seconds, ${map.name}", 45.0, HIGH - 30.0)
-        textAlign = CanvasTextAlign.RIGHT
-        fillText("Can you beat it?", WIDE - 45.0, HIGH - 30.0)
-    } }
+        restore()
+    }
+
+    private companion object {
+        const val WIDE = 1080
+        const val HIGH = 1350
+
+        /** Where the rooftop begins. */
+        const val TOP = 374.0
+    }
 }
 
 /** The best thing to say about a run: whom somebody saved, or who lit the last lantern. */

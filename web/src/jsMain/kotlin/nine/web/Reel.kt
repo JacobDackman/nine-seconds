@@ -40,5 +40,9 @@ class Reel(val map: GameMap, val tracks: List<Track>) {
     fun catches() = last.runners.filter { it.caughtAt >= 0 }.map { b -> frames[b.caughtAt].runners[b.who] }
 
     /** Where each runner has been, a point every tenth of a second. */
-    fun trails() = world.bodies.indices.map { i -> frames.filterIndexed { t, _ -> t % 6 == 0 }.map { it.runners[i].x to it.runners[i].y } }
+    fun trails() = world.bodies.indices.map { i -> frames.filterIndexed { t, _ -> t % TRAIL_TICKS == 0 }.map { it.runners[i].x to it.runners[i].y } }
+
+    companion object {
+        const val TRAIL_TICKS = 6
+    }
 }

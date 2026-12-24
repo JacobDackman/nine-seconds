@@ -1,15 +1,6 @@
 package nine.web
 
-import nine.GameMap
-import nine.LIGHTS
-import nine.MAPS
-import nine.MATCHES
-import nine.Replay
-import nine.Runner
-import nine.TICKS_PER_SECOND
-import nine.TURN_TICKS
-import nine.Track
-import nine.WARM_UP
+import nine.*
 
 /** One go at a rooftop, from the first runner to the replay everybody watches. With no [mapNumber] it is the warm-up. */
 class Game(private val mapNumber: Int?, private val crew: Int, private val side: Int, private val input: Input, private val sound: Sound) {

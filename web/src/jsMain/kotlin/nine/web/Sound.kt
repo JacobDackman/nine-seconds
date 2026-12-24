@@ -16,15 +16,16 @@ private const val BAR = 16
  * instrument that plays while they run and falls silent when they stand or get caught. So with every turn the band
  * grows, and the last replay is the tune the five runs make together.
  */
-class Sound {
-    private val context: dynamic = js("new (window.AudioContext || window.webkitAudioContext)()")
+class Sound private constructor(private val context: dynamic, private val tape: dynamic) {
+    constructor() : this(js("new (window.AudioContext || window.webkitAudioContext)()"), null)
+
     private val out: dynamic = context.createGain()
     private val hall: dynamic = context.createConvolver()
     private val hiss: dynamic
     private var lastStep = -1
     private val playing = DoubleArray(Runner.entries.size)
 
-    var muted = Store[MUTED] != null
+    var muted = tape == null && Store[MUTED] != null
         set(value) {
             field = value
             Store[MUTED] = if (value) "1" else null
@@ -35,7 +36,7 @@ class Sound {
         val press = context.createDynamicsCompressor()
         out.gain.value = if (muted) 0 else LOUDNESS
         out.connect(press)
-        press.connect(context.destination)
+        press.connect(tape ?: context.destination)
         hiss = noise(1.0) { 1.0 }
         hall.buffer = noise(1.3) { (1 - it).pow(3) }
         val wet = context.createGain()
@@ -43,8 +44,14 @@ class Sound {
         hall.connect(wet)
         wet.connect(out)
         // Browsers keep quiet until the visitor does something.
-        for (e in listOf("pointerdown", "keydown")) window.addEventListener(e, { context.resume() })
+        if (tape == null) for (e in listOf("pointerdown", "keydown")) window.addEventListener(e, { context.resume() })
     }
+
+    /** The same band once more, heard by nobody but a recorder. None while the browser keeps quiet. */
+    fun recorded() = if (context.state == "running") Sound(context, context.createMediaStreamDestination()) else null
+
+    /** What a recorder gets to hear. */
+    val stream get() = tape.stream
 
     private fun noise(seconds: Double, shape: (Double) -> Double): dynamic {
         val rate = context.sampleRate as Int
