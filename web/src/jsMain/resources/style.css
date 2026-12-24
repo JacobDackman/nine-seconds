@@ -71,17 +71,17 @@ button.plain { font: 800 calc(var(--u) * 1.6)/1 Figtree, sans-serif; background:
 button.plain:active { transform: none; background: var(--glow); }
 
 /* The title leaves the rooftop in sight: a run builds up there, turn by turn. */
-[data-phase=title]#game { grid-template-rows: calc(var(--u) * 11.5) 1fr calc(var(--u) * 12); }
+[data-phase=title]#game { grid-template-rows: calc(var(--u) * 14) 1fr calc(var(--u) * 10); }
 [data-phase=title]#game:has(#board-box:not([hidden]), #last:not([hidden])) #room { margin-right: calc(var(--u) * 36); }
 #title { grid-template: "logo logo" auto ". aside" 1fr "start aside" auto / 1fr auto; align-items: center; justify-items: center; padding: calc(var(--u) * 1.4) calc(var(--u) * 2) calc(var(--u) * 2); }
 #title:has(#board-box[hidden]):has(#last[hidden]) { grid-template: "logo logo" auto ". ." 1fr "start aside" auto / auto auto; justify-content: center; column-gap: calc(var(--u) * 4); }
 #title:has(#board-box[hidden]):has(#last[hidden]) #aside { width: auto; }
 #start p { white-space: nowrap; }
-h1 { grid-area: logo; font-size: calc(var(--u) * 9.5); color: var(--glow); -webkit-text-stroke: calc(var(--u) * 1.5) var(--ink); paint-order: stroke fill; line-height: .86; text-align: center; }
+h1 { grid-area: logo; font-size: calc(var(--u) * 8.6); color: var(--glow); -webkit-text-stroke: calc(var(--u) * 1.5) var(--ink); paint-order: stroke fill; line-height: .86; text-align: center; }
 h1 span:last-child { color: var(--paper); }
 #start { grid-area: start; display: flex; align-items: center; gap: calc(var(--u) * 2.4); }
 #start p { font-size: calc(var(--u) * 1.8); font-weight: 800; line-height: 1.25; padding: calc(var(--u) * 1) calc(var(--u) * 1.6); background: var(--paper); border: var(--line) solid var(--ink); border-radius: calc(var(--u) * 1.4); }
-#loop { min-width: 21ch; text-align: center; background: var(--ink) !important; color: var(--paper); }
+#start #loop { position: fixed; left: 50%; top: calc(var(--u) * 10.6); translate: -50% 0; min-width: 21ch; padding: calc(var(--u) * .7) calc(var(--u) * 1.6); text-align: center; background: var(--ink); color: var(--paper); }
 #aside { grid-area: aside; display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1.8); width: calc(var(--u) * 33); }
 #aside .sheet { min-height: 0; width: 100%; padding: calc(var(--u) * 1.8); }
 #board-box { align-items: stretch; }
@@ -135,7 +135,7 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
 :is([data-phase=title], [data-phase=sides], [data-phase=end]) #top { visibility: hidden; }
 #card, #act, #home { visibility: hidden; }
 /* The warm-up is all picture: no powers, no score to beat. */
-#skip { position: fixed; left: 50%; bottom: calc(var(--u) * 1); translate: -50% 0; visibility: hidden; }
+#skip { position: fixed; left: calc(var(--u) * 1); bottom: calc(var(--u) * 1); visibility: hidden; }
 .warm:is([data-phase=ready], [data-phase=play]) #skip { visibility: visible; }
 .warm :is(#uses, #power, #act, #target) { display: none; }
 .warm #call { top: auto; bottom: calc(var(--u) * 1.5); translate: -50% 0; padding-block: calc(var(--u) * 1.2); }
@@ -162,6 +162,7 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
 
 /* A phone held upright: the roofs on top, room for two thumbs below. */
 @media (max-aspect-ratio: 1/1) {
+  .warm #card { transform: none; }
   :root { --u: 1.9vw; }
   #game { grid-template-rows: auto 60vw auto 1fr; align-content: start; }
   #top { grid-template-columns: 1fr auto; padding: 2vw 3vw; row-gap: 1vw; }
@@ -176,6 +177,7 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   [data-phase=title]#game #room { margin-right: 0 !important; }
   #title, #title:has(#board-box[hidden]):has(#last[hidden]) { grid-template: "logo" 24vw "." 62vw "start" auto "aside" 1fr / 1fr; gap: 3vw; }
   h1 { font-size: 13vw !important; }
+  #start #loop { top: 21vw; font-size: 3.4vw; }
   #start { flex-direction: column; gap: 3vw; text-align: center; }
   #start p { font-size: 3.8vw; }
   #aside { width: 86vw; }
