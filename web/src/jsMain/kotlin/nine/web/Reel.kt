@@ -28,7 +28,7 @@ class Reel(val map: GameMap, val tracks: List<Track>) {
     }
 
     /** Plays the rest at once and stops at the best moment for a picture: just after a ninth lantern, or at the end. */
-    fun photo(): Frame {
+    fun bestMoment(): Frame {
         while (!done) advance()
         return if (last.asleep) frames[(last.takenAt.max() + 12).coerceAtMost(frames.lastIndex)] else last
     }

@@ -11,7 +11,7 @@ import kotlin.random.Random
 class Poster(private val run: Entry, private val stage: Stage, private val code: HTMLCanvasElement?, private val scale: Double = 1.0) {
     private val map = MAPS[run.replay.map]
     private val reel = Reel(map, run.replay.tracks)
-    private val best = reel.photo()
+    private val best = reel.bestMoment()
     private val trails = reel.trails()
     private val said = boast(run)
     private val tile = (WIDE - 70.0) / map.width
@@ -70,7 +70,7 @@ class Poster(private val run: Entry, private val stage: Stage, private val code:
         font = "800 34px Figtree"
         fillStyle = "#fff"
         fillText(line, middle, 312.0)
-        stage.exposure(this, left, TOP, tile, f, paths, live)
+        stage.lightPaths(this, left, TOP, tile, f, paths, live)
 
         // Who lit how many.
         val bottom = 1165.0

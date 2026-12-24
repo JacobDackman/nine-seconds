@@ -147,7 +147,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
     } }
 
     /** What a camera sees by night with its shutter open: every path the five ran, as light. [live] while they still run. */
-    fun exposure(on: Pen, x: Double, y: Double, wide: Double, f: Frame, trails: List<List<Pair<Int, Int>>>, live: Boolean) = on.at(x, y, wide) {
+    fun lightPaths(on: Pen, x: Double, y: Double, wide: Double, f: Frame, trails: List<List<Pair<Int, Int>>>, live: Boolean) = on.at(x, y, wide) {
         lineCap = CanvasLineCap.ROUND
         lineJoin = CanvasLineJoin.ROUND
         val time = f.tick.toDouble() / TICKS_PER_SECOND

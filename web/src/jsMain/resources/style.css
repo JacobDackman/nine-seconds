@@ -209,7 +209,7 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   #redo, [data-phase=ready] #redo { bottom: 3vh; left: 41vw; justify-content: center; padding: 2vw 4vw; font-size: 4vw; }
   [data-phase=show]#game { grid-template-rows: auto 1fr 0; }
   #watch { flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 14vh; gap: 6vw; }
-  #watch p { font-size: 4.4vw; text-align: center; }
+  #watch p { font-size: 4.4vw; text-align: center; max-width: 92vw; }
   #beat { font-size: 9vw; }
   #call, .warm #call { width: 88vw; top: calc(env(safe-area-inset-top) + 92vw); bottom: auto; translate: -50% 0; }
   #call-next { font-size: 8vw; }

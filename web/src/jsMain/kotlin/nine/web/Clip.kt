@@ -39,15 +39,20 @@ class Clip private constructor(private val poster: Poster, private val lights: I
             for (t in film.getTracks()) t.stop()
             if (progress >= 1) done(js("(p, t) => new Blob(p, { type: t })")(parts, type.substringBefore(';')) as Blob)
         }
-        recorder.start()
     }
 
     /** Draws what is due at [time], in seconds, and tells whether anything was. */
     fun show(time: Double): Boolean {
         if (over) return false
         // After a pause, such as a page in the background, it goes on where it was.
-        if (began < 0) began = time else if (time - drawn > MOST_WAIT) began += time - drawn - 1.0 / FRAMES
+        if (drawn < 0) began = time + LEAD else if (time - drawn > MOST_WAIT) began += time - drawn - 1.0 / FRAMES
         if (time - drawn < 0.9 / FRAMES) return false
+        // The finished picture hangs there for a moment first.
+        if (time < began) {
+            drawn = time
+            return false
+        }
+        if (recorder.state == "inactive") recorder.start()
         drawn = time
         val now = ((time - began) * TICKS_PER_SECOND).toInt()
         while (tick < TURN_TICKS && tick < now) {
@@ -68,13 +73,16 @@ class Clip private constructor(private val poster: Poster, private val lights: I
     fun stop() {
         if (over) return
         over = true
-        recorder.stop()
+        if (recorder.state != "inactive") recorder.stop()
     }
 
     companion object {
         private const val FRAMES = 30
         private const val STILL_TICKS = 3 * TICKS_PER_SECOND
         private const val MOST_WAIT = 0.5
+
+        /** Seconds before it begins. */
+        private const val LEAD = 2.5
 
         /** The size of the picture, against the one to save. */
         private const val SIZE = 2.0 / 3
