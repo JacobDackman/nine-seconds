@@ -24,6 +24,8 @@ more. It answered who calls what before something was moved, and renamed things 
 [docs/intellij-calls.jsonl](docs/intellij-calls.jsonl), the failed ones too. The project opens in IntelliJ with its
 run configurations, which are in `.idea`.
 
+![The same project in the IDE's window, on a pretend screen: who calls `bestMoment`, a name the IDE gave it a few minutes before, and all 20 tests passing.](docs/intellij.png)
+
 **What to know if you try this.** When files change behind the IDE's back, its answers can be about the past. After one
 large change it reported 17 errors in code that compiled. A build through the IDE made it read the files again,
 and all 17 were gone. So: edit, build *in the IDE*, then inspect. And it can be wrong: it wanted a variable to be a
