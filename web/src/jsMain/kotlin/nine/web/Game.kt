@@ -1,5 +1,6 @@
 package nine.web
 
+import nine.GameMap
 import nine.LIGHTS
 import nine.MAPS
 import nine.Replay
@@ -7,9 +8,10 @@ import nine.Runner
 import nine.TICKS_PER_SECOND
 import nine.TURN_TICKS
 import nine.Track
+import nine.WARM_UP
 
-/** One go at a rooftop, from the first runner to the replay everybody watches. */
-class Game(val mapNumber: Int, private val crew: Int, private val side: Int, private val input: Input, private val sound: Sound) {
+/** One go at a rooftop, from the first runner to the replay everybody watches. With no [mapNumber] it is the warm-up. */
+class Game(private val mapNumber: Int?, private val crew: Int, private val side: Int, private val input: Input, private val sound: Sound) {
     enum class Phase { READY, PLAY, REWIND, SHOW, END }
 
     var phase = Phase.READY
@@ -18,7 +20,12 @@ class Game(val mapNumber: Int, private val crew: Int, private val side: Int, pri
     /** The runner being played, or -1 once all five have run. */
     var me = 0
         private set
-    private var reel = Reel(MAPS[mapNumber], listOf(Track()))
+    val warmUp get() = mapNumber == null
+    private var reel = Reel(if (mapNumber == null) WARM_UP else MAPS[mapNumber], listOf(Track()))
+
+    /** Ticks the turn just played took. Only a turn of the warm-up ends early. */
+    private var length = TURN_TICKS
+    private var spare = 0
 
     /** Ticks since the phase began. */
     private var since = 0
@@ -26,11 +33,14 @@ class Game(val mapNumber: Int, private val crew: Int, private val side: Int, pri
     /** Seconds without a hand on the controls. */
     val idle get() = if (phase == Phase.READY || phase == Phase.END) since / TICKS_PER_SECOND else 0
     val frame get() = reel.frame
-    val replay get() = Replay(mapNumber, crew, reel.tracks, side)
+    val replay get() = Replay(mapNumber!!, crew, reel.tracks, side)
 
     /** Where each earlier runner went, for planning the next turn. */
     var trails = emptyList<List<Pair<Int, Int>>>()
         private set
+
+    /** The lanterns that the turns before this one light. */
+    val sure get() = before?.takenAt?.indices?.filter { before!!.takenAt[it] >= 0 }?.toSet().orEmpty()
 
     /** How the turn before this one ended, and what the last turn changed about it. */
     private var before: Frame? = null
@@ -38,7 +48,7 @@ class Game(val mapNumber: Int, private val crew: Int, private val side: Int, pri
         private set
 
     /** Each crew may take one turn again. */
-    var redos = 1
+    var redos = if (mapNumber == null) 0 else 1
         private set
     private var held = 0
 
@@ -46,12 +56,15 @@ class Game(val mapNumber: Int, private val crew: Int, private val side: Int, pri
     val redoing get() = held.toDouble() / HOLD_TICKS
     val mayRedo get() = redos > 0 && (phase == Phase.REWIND || (phase == Phase.READY && me > 0))
 
+    /** The warm-up is done: its last turn stays as it ended, for a moment. */
+    val over get() = warmUp && me == reel.map.starts.lastIndex && (phase == Phase.REWIND || phase == Phase.END)
+
     private var still = 0
 
     /** Nothing left to do for this runner, so time may fly. */
     val hurry: Boolean
         get() {
-            if (phase != Phase.PLAY) return false
+            if (phase != Phase.PLAY || warmUp) return false
             val b = frame.runners.last()
             val timing = b.usesLeft > 0 && (me == Runner.MIST.ordinal || me == Runner.JIG.ordinal)
             return still > STILL_TICKS && (frame.asleep || b.caughtAt >= 0 || (b.matches == 0 && !timing))
@@ -73,7 +86,7 @@ class Game(val mapNumber: Int, private val crew: Int, private val side: Int, pri
             Phase.REWIND -> {
                 // Slow at both ends, fast in between.
                 val t = minOf(1.0, since.toDouble() / REWIND_TICKS)
-                reel.windTo((TURN_TICKS * (1 - t * t * (3 - 2 * t))).toInt())
+                if (!over) reel.windTo((length * (1 - t * t * (3 - 2 * t))).toInt())
                 if (since >= READ_TICKS && held == 0) next()
             }
             Phase.SHOW -> if (reel.done) {
@@ -87,11 +100,16 @@ class Game(val mapNumber: Int, private val crew: Int, private val side: Int, pri
         still = if (input.way == 0 && !input.button) still + 1 else 0
         reel.tracks.last().add(input.way, input.button)
         advance()
-        if (!reel.done) return
+        // The warm-up doesn't keep anybody waiting.
+        val finished = warmUp && (frame.takenAt.none { it < 0 } || frame.runners.last().matches == 0)
+        if (finished) spare++
+        if (!reel.done && spare < WARM_LINGER) return
+        spare = 0
+        length = frame.tick
         trails = reel.trails()
         news = News(before, frame)
-        sound.rewind()
         enter(Phase.REWIND)
+        if (!over) sound.rewind()
     }
 
     private fun advance() {
@@ -101,12 +119,12 @@ class Game(val mapNumber: Int, private val crew: Int, private val side: Int, pri
 
     private fun next() {
         before = reel.last
-        if (me < Runner.entries.lastIndex) {
+        if (me < reel.map.starts.lastIndex) {
             me++
             reel = Reel(reel.map, reel.tracks + Track())
             sound.ready()
             enter(Phase.READY)
-        } else {
+        } else if (warmUp) enter(Phase.END) else {
             me = -1
             reel = Reel(reel.map, reel.tracks)
             enter(Phase.SHOW)
@@ -137,6 +155,7 @@ class Game(val mapNumber: Int, private val crew: Int, private val side: Int, pri
         /** Long enough to read what comes next. */
         const val READ_TICKS = 5 * TICKS_PER_SECOND / 2
         const val LINGER = TICKS_PER_SECOND
+        const val WARM_LINGER = TICKS_PER_SECOND / 2
         const val HOLD_TICKS = 3 * TICKS_PER_SECOND / 4
         const val STILL_TICKS = 2 * TICKS_PER_SECOND / 3
 

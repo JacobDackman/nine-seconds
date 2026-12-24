@@ -29,7 +29,9 @@ class GameMap(val name: String, val rows: List<String>, private val watch: Watch
     private val tiles = CharArray(width * height) { i -> rows[i / width].getOrElse(i % width) { ' ' } }
 
     val lights: List<Spot> = find { it == '*' }
-    val starts: List<Spot> = Runner.entries.indices.map { r -> find { it == '1' + r }.single() }
+
+    /** Where the runners start. A full crew has five; the warm-up has fewer. */
+    val starts: List<Spot> = Runner.entries.indices.mapNotNull { r -> find { it == '1' + r }.singleOrNull() }
     val lookouts: List<Lookout> = buildList {
         for (row in 0 until height) for (col in 0 until width) {
             val way = "> v < ^ ".indexOf(tile(col, row))
@@ -39,7 +41,6 @@ class GameMap(val name: String, val rows: List<String>, private val watch: Watch
     }
 
     init {
-        require(lights.size == LIGHTS) { "$name has ${lights.size} lights" }
         for (c in 'a'..'d') {
             require(find { it == c }.isEmpty() == find { it == c.uppercaseChar() }.isEmpty()) { "$name: plate $c and its gate" }
         }

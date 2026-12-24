@@ -59,13 +59,13 @@ class World(val map: GameMap, private val tracks: List<Track>) {
     val bodies = tracks.indices.map { Body(it, map.starts[it]) }
 
     /** For each light, the tick it was taken, or -1. */
-    val takenAt = IntArray(LIGHTS) { -1 }
+    val takenAt = IntArray(map.lights.size) { -1 }
 
     /** For each light, who took it, or -1. */
-    val takenBy = IntArray(LIGHTS) { -1 }
+    val takenBy = IntArray(map.lights.size) { -1 }
 
     /** Lights a caught runner lit or ran through: they count if someone keeps that runner from being caught. */
-    val missed = BooleanArray(LIGHTS)
+    val missed = BooleanArray(map.lights.size)
     val gateOpen = BooleanArray(GATES)
     val heads = IntArray(map.lookouts.size) { patrol(map.lookouts[it], 0) }
     val fogs = mutableListOf<Patch>()
@@ -78,7 +78,7 @@ class World(val map: GameMap, private val tracks: List<Track>) {
     /** What happened on the last tick. */
     val events = mutableListOf<Event>()
 
-    /** Once all nine are lit the lookouts have nothing left to guard, and nod off. */
+    /** Once all of them are lit the lookouts have nothing left to guard, and nod off. */
     val asleep get() = takenAt.none { it < 0 }
     val done get() = tick >= TURN_TICKS
     val lightsTaken get() = takenAt.count { it >= 0 }

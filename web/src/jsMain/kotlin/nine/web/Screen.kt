@@ -40,7 +40,6 @@ class Screen(private val app: App) {
     private val seen = HashMap<String, Any?>()
     private val root = find("game")
     private val stage = Stage(find("stage") as HTMLCanvasElement, find("room"))
-    private val guide = Guide(List(3) { (find("guide-$it") as HTMLCanvasElement).pen() })
     private val lights = List(LIGHTS) { add(find("lights"), "li") }
     private val team = Runner.entries.map { r ->
         add(find("team"), "li").also { li ->
@@ -55,6 +54,7 @@ class Screen(private val app: App) {
         click("play") { app.play() }
         click("again") { app.play() }
         click("home") { app.home() }
+        click("skip") { app.begin() }
         click("rename") { app.rename() }
         click("perfect") { app.showPerfect() }
         click("before") { app.pick(app.map - 1) }
@@ -81,11 +81,18 @@ class Screen(private val app: App) {
         root.dataset["phase"] = if (app.place == App.Place.GAME) game!!.phase.name.lowercase() else app.place.name.lowercase()
         root.dataset["with"] = app.input.kind.name.lowercase()
         val f = app.frame
-        stage.draw(f, game?.me ?: -1, time, if (game?.phase == Game.Phase.READY) game.trails else emptyList())
+        root.classList.toggle("warm", game?.warmUp == true)
+        val ready = game?.phase == Game.Phase.READY
+        val key = if (game == null || game.warmUp) null else when (app.input.kind) {
+            Input.Kind.KEYS -> "Space"
+            Input.Kind.PAD -> "Press"
+            Input.Kind.TOUCH -> "Tap"
+        }
+        stage.draw(f, if (game?.over == true) -1 else game?.me ?: -1, time, if (ready) game!!.trails else emptyList(), if (ready) game!!.sure else null, key)
         find("mute").classList.toggle("off", app.sound.muted)
         status(f, game)
         when (app.place) {
-            App.Place.TITLE -> title(time)
+            App.Place.TITLE -> title()
             App.Place.WATCH -> banner()
             App.Place.SIDES -> sides()
             App.Place.GAME -> {
@@ -104,12 +111,14 @@ class Screen(private val app: App) {
         val by = f.takenAt.indices.filter { f.takenAt[it] >= 0 }.sortedBy { f.takenAt[it] }.map { f.takenBy[it] }
         val goal = if (game == null) null else app.target
         for ((i, li) in lights.withIndex()) {
+            li.hidden = i >= f.takenAt.size
             li.classList.toggle("lit", i < by.size)
             li.classList.toggle("goal", goal != null && i == goal.lights - 1)
             if (i < by.size) li.style.setProperty("--by", TINTS[by[i]])
         }
         say("target", goal?.let { "To beat: ${it.lights} by ${it.crew}" }.orEmpty())
         for ((i, li) in team.withIndex()) {
+            li.hidden = i >= f.map.starts.size
             li.classList.toggle("now", i == game?.me)
             li.classList.toggle("ran", game == null || game.me < 0 || i < game.me)
             li.classList.toggle("out", (f.runners.getOrNull(i)?.caughtAt ?: -1) >= 0)
@@ -121,16 +130,18 @@ class Screen(private val app: App) {
         val on = game.phase == Game.Phase.REWIND
         find("call").hidden = !on
         if (on) {
-            val next = Runner.entries.getOrNull(game.me + 1)
+            val next = if (game.warmUp && !game.over) Runner.SPAN else Runner.entries.getOrNull(game.me + 1).takeIf { !game.over }
             val me = Runner.entries[game.me].label
-            say("call-next", if (next == null) "Now all five at once!" else "Next: ${next.label}")
+            say("call-next", if (game.over) "You were both of them!" else if (next == null) "Now all five at once!" else if (game.warmUp) "Back in time!" else "Next: ${next.label}")
             say("call-news", when {
+                game.over -> "Now five runners, nine lanterns, nine seconds."
+                game.warmUp -> "$me does it all again. Now you are ${next!!.label}."
                 game.news.saved.isNotEmpty() -> "You saved ${names(game.news.saved)} from the owls!"
                 game.news.lost.isNotEmpty() -> "This time the owls saw ${names(game.news.lost)}."
                 next == null -> "Everybody watch."
                 else -> "$me will do all of that again beside you."
             })
-            say("call-pass", if (next == null) "" else "Pass it on, or play on.")
+            say("call-pass", if (next == null || game.warmUp) "" else "Pass it on, or play on.")
         }
         find("redo").hidden = !game.mayRedo
         if (game.mayRedo) {
@@ -144,25 +155,26 @@ class Screen(private val app: App) {
 
     private fun card(game: Game) {
         val r = Runner.entries[game.me]
-        changed("card", game.me) {
+        changed("card", game.me to game.warmUp) {
             root.style.setProperty("--me", TINTS[game.me])
             say("who", r.label)
-            say("power", POWERS.getValue(r))
+            say("power", if (game.warmUp) "" else POWERS.getValue(r))
             bust(find("portrait") as HTMLCanvasElement, game.me)
         }
         val left = game.frame.runners[game.me].usesLeft
         changed("uses", left to game.me) {
             find("uses").innerHTML = (0 until r.uses).joinToString("") { if (it < left) "<i></i>" else "<i class=\"spent\"></i>" }
         }
-        say("hint", if (game.phase != Game.Phase.READY) "" else if (game.me > 0) "Move to start the clock" else when (app.input.kind) {
-            Input.Kind.KEYS -> "Arrows run, Space acts. Move to start."
-            Input.Kind.PAD -> "Stick runs, any button acts. Move to start."
-            Input.Kind.TOUCH -> "Left thumb runs, right thumb acts"
+        say("hint", if (game.phase != Game.Phase.READY) "" else if (game.me > 0 || !game.warmUp) "Move to start the clock" else when (app.input.kind) {
+            Input.Kind.KEYS -> "Run with the arrow keys"
+            Input.Kind.PAD -> "Run with the stick"
+            Input.Kind.TOUCH -> "Drag your left thumb to run"
         })
     }
 
-    private fun title(time: Double) {
-        guide.draw(time)
+    private fun title() {
+        val lit = app.frame.takenAt.count { it >= 0 }
+        say("loop", (if (app.shown == 1) "1 runner, " else "${app.shown} runners, ") + if (lit == 1) "1 lantern" else "$lit lanterns")
         say("rooftop", MAPS[app.map].name)
         find("rooftops").hidden = app.booth.map != null
         say("event", app.booth.event.ifEmpty { "Best crews" })

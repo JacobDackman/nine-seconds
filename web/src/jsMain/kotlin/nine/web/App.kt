@@ -46,6 +46,10 @@ class App {
     /** Somebody asked to see the backdrop, so it may sound. */
     private var asked = guest != null
 
+    /** How many runners of the backdrop's run are out: the title builds it up turn by turn. */
+    var shown = 0
+        private set
+
     /** What the game being played has to beat. */
     var target: Entry? = null
         private set
@@ -62,6 +66,7 @@ class App {
     private var steered = false
 
     init {
+        if (place == Place.TITLE) build(1)
         window.addEventListener("hashchange", {
             fromLink()?.let {
                 guest = it
@@ -85,10 +90,17 @@ class App {
             place = Place.SIDES
             return
         }
-        target = guest?.takeIf { it.replay.map == map } ?: board.best(map).firstOrNull()
+        // Whoever just played knows how it works.
+        val knows = place == Place.END
         sound.ready()
-        game = Game(map, Random.nextInt(Crews.COUNT), if (booth.versus) side else 0, input, sound)
         place = Place.GAME
+        if (knows) begin() else game = Game(null, 0, 0, input, sound)
+    }
+
+    /** From the warm-up to the rooftop itself. */
+    fun begin() {
+        target = guest?.takeIf { it.replay.map == map } ?: board.best(map).firstOrNull()
+        game = Game(map, Random.nextInt(Crews.COUNT), if (booth.versus) side else 0, input, sound)
     }
 
     /** Back to the title. [fresh] if whoever played has gone, so the next one gets the rooftop of the day. */
@@ -147,7 +159,10 @@ class App {
         val g = game ?: return
         if (place != Place.GAME) return
         g.tick()
-        if (g.phase == Game.Phase.END) {
+        if (g.phase == Game.Phase.END && g.warmUp) {
+            sound.ready()
+            begin()
+        } else if (g.phase == Game.Phase.END) {
             result = board.add(g.replay)
             resultAge = 0
             sound.end(result!!.lights)
@@ -171,10 +186,11 @@ class App {
     /** The title and the best run take turns. */
     private fun backdropTick() {
         if (!reel.done) {
-            reel.advance()
+            repeat(if (place == Place.TITLE) BUILD_SPEED else 1) { if (!reel.done) reel.advance() }
             // A booth's own best run plays without sound, over and over.
             if (place == Place.WATCH && asked) sound.hear(reel.frame)
         } else if (++pause > PAUSE_TICKS) {
+            if (place == Place.TITLE && shown < backdrop.replay.tracks.size) return build(shown + 1)
             if (place == Place.TITLE && guest == null && day != Board.today()) home()
             else rest(if (place == Place.TITLE) Place.WATCH else Place.TITLE)
         }
@@ -185,7 +201,13 @@ class App {
         pause = 0
         backdrop = run
         this.asked = asked
-        reel = Reel(MAPS[map], run.replay.tracks)
+        if (at == Place.TITLE) build(1) else reel = Reel(MAPS[map], run.replay.tracks)
+    }
+
+    private fun build(crew: Int) {
+        shown = crew
+        pause = 0
+        reel = Reel(MAPS[map], backdrop.replay.tracks.take(crew))
     }
 
     /** The best run here, or the solver's while there is none. */
@@ -201,7 +223,10 @@ class App {
         const val IDLE_SECONDS = 45
         const val END_SECONDS = 60
         const val KEEP_SECONDS = 180
-        const val PAUSE_TICKS = TICKS_PER_SECOND
+        const val PAUSE_TICKS = 3 * TICKS_PER_SECOND / 4
+
+        /** Ticks for one while the title builds a run up. */
+        const val BUILD_SPEED = 3
         const val PATIENCE_TICKS = 5 * TICKS_PER_SECOND / 2
 
         /** Ticks for one while a runner has nothing left to do. */

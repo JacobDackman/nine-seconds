@@ -18,6 +18,7 @@ import kotlinx.browser.window
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -28,6 +29,9 @@ private const val HEDGE = 0.42
 /** Figures are drawn larger than life, to be told apart from across a hall. */
 private const val FIGURE = 1.3
 private const val LANTERN = 1.3
+
+/** Tiles from an owl at which fog or a dummy starts to matter. */
+private const val NEAR_OWL = 8
 
 /** Floor and front of a walkway, then of each house. */
 private val ROOFS = listOf("#e3e6ee" to "#8e97b5", "#f9ecd2" to "#e0795a", "#e4f1e2" to "#3f9a94", "#f7dfd2" to "#d99a3d", "#e9e4f5" to "#8a7cc2", "#dceef3" to "#c96a7c")
@@ -52,22 +56,26 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         val h = (window.innerHeight * sharp).toInt()
         val r = room.getBoundingClientRect()
         val t = min(r.width / (m.width + 0.2), r.height / (m.height + 0.9)) * sharp
-        if (m === map && t == size && w == canvas.width && h == canvas.height) return
+        val x = (r.left + r.width / 2) * sharp - m.width * t / 2
+        val y = (r.top + r.height / 2) * sharp - (m.height - 0.7) * t / 2
+        if (m === map && t == size && x == left && y == top && w == canvas.width && h == canvas.height) return
         canvas.width = w
         canvas.height = h
         map = m
         size = t
-        left = (r.left + r.width / 2) * sharp - m.width * t / 2
-        top = (r.top + r.height / 2) * sharp - (m.height - 0.7) * t / 2
+        left = x
+        top = y
         still = canvas(w, h).also { it.pen().at(left, top, t) { roofs(m) } }
         sky = canvas(w / 2 + 1, h / 2 + 1).also { it.pen().clouds(it.width.toDouble(), it.height.toDouble()) }
     }
 
     /**
      * [me] is the runner being played, or -1. [time] in seconds moves what isn't part of the game.
-     * [trails] are the paths of earlier runners.
+     * [trails] are the paths of earlier runners. Before a turn starts, [ready] are the lanterns that
+     * earlier runners will light; arrows point at the others.
+     * [key] names the button, to be shown where it would do something.
      */
-    fun draw(f: Frame, me: Int, time: Double, trails: List<List<Pair<Int, Int>>>) {
+    fun draw(f: Frame, me: Int, time: Double, trails: List<List<Pair<Int, Int>>>, ready: Set<Int>?, key: String?) {
         fit(f.map)
         pen.drawImage(sky, 0.0, 0.0, canvas.width.toDouble(), canvas.height.toDouble())
         pen.drawImage(still, 0.0, 0.0)
@@ -79,13 +87,14 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             standing(f, time)
             fogs(f, time)
             sparks(f)
-            overhead(f, me)
+            if (ready != null) wanted(f, me, time, ready)
+            overhead(f, me, time, key.takeIf { ready == null })
             if (f.asleep) finale(f, time)
         }
     }
 
     /** Over the runner being played: the matches they still have, or why the button did nothing. */
-    private fun Pen.overhead(f: Frame, me: Int) {
+    private fun Pen.overhead(f: Frame, me: Int, time: Double, key: String?) {
         val b = f.runners.getOrNull(me) ?: return
         if (b.leap > 0) return
         if (b.nopeAt >= 0 && f.tick - b.nopeAt < 50) {
@@ -98,7 +107,55 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
                 fillStyle = INK
                 fillText(why, 0.0, 0.12)
             }
-        } else if (b.caughtAt < 0 && b.seen == 0) for (k in 0 until b.matches) at(b.x.tiles + (k - (b.matches - 1) / 2.0) * 0.34, b.y.tiles - 1.3) { match() }
+        } else if (key != null && useful(f, b)) keycap(key, b.x.tiles, b.y.tiles - 1.75, time)
+        else if (b.caughtAt < 0 && b.seen == 0) for (k in 0 until b.matches) at(b.x.tiles + (k - (b.matches - 1) / 2.0) * 0.34, b.y.tiles - 1.3) { match() }
+    }
+
+    /** The first time a runner's button would do something worth doing. */
+    private fun useful(f: Frame, b: Frame.Runner): Boolean {
+        val who = Runner.entries[b.who]
+        if (b.caughtAt >= 0 || b.usesLeft < who.uses) return false
+        return when (who) {
+            Runner.BRICK, Runner.SPAN -> f.aim.isNotEmpty()
+            Runner.BOLT -> f.aim.any { overSky(f, it) }
+            Runner.MIST, Runner.JIG -> !f.asleep && f.map.lookouts.any { hypot((it.at.x - b.x).toDouble(), (it.at.y - b.y).toDouble()) < NEAR_OWL * TILE }
+        }
+    }
+
+    private fun Pen.keycap(label: String, x: Double, y: Double, time: Double) = at(x, y) {
+        font = "0.52px 'Lilita One'"
+        textAlign = CanvasTextAlign.CENTER
+        val w = measureText(label).width + 0.6
+        val down = if (time * 2.5 % 1 < 0.35) 0.1 else 0.0
+        inked(INK, 0.055) { box(-w / 2, -0.38, w, 0.86, 0.2) }
+        inked(GLOW, 0.055) { box(-w / 2, -0.5 + down, w, 0.8, 0.2) }
+        fillStyle = INK
+        fillText(label, 0.0, 0.08 + down)
+    }
+
+    /** Before a turn starts: arrows bounce over every lantern that is still dark, and around the runner. */
+    private fun Pen.wanted(f: Frame, me: Int, time: Double, sure: Set<Int>) {
+        val hop = abs(sin(time * 4)) * 0.28
+        for ((i, l) in f.map.lights.withIndex()) if (i !in sure) at(l.x.tiles, l.y.tiles - 1.45 - hop) {
+            inked(GLOW, 0.06) { corners(-0.13, -0.42, 0.13, -0.42, 0.13, -0.05, 0.34, -0.05, 0.0, 0.34, -0.34, -0.05, -0.13, -0.05) }
+        }
+        for (i in sure) {
+            val l = f.map.lights[i]
+            at(l.x.tiles, l.y.tiles - 1.2) {
+                inked("#fff", 0.05) { oval(0.0, 0.0, 0.26) }
+                line("#1f9d57", 0.11) {
+                    moveTo(-0.12, 0.01)
+                    lineTo(-0.03, 0.1)
+                    lineTo(0.13, -0.1)
+                }
+            }
+        }
+        val b = f.runners.getOrNull(me) ?: return
+        val out = 0.95 + 0.14 * sin(time * 6)
+        for (k in 0..3) at(b.x.tiles, b.y.tiles - 0.2) {
+            rotate(k * PI / 2)
+            inked(PAPER, 0.05) { corners(out, -0.24, out + 0.3, 0.0, out, 0.24) }
+        }
     }
 
     private fun Pen.match() {
