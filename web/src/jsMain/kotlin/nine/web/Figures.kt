@@ -157,7 +157,7 @@ private fun Pen.bells(tint: String, stride: Double, moving: Boolean) {
 }
 
 /** The owl on its perch. [alarm] from 0 to 1 is how close it is to catching somebody. */
-fun Pen.owl(facing: Int, alarm: Double, time: Double) {
+fun Pen.owl(facing: Int, alarm: Double, asleep: Boolean, time: Double) {
     val a = facing * 2 * PI / CIRCLE
     val side = cos(a)
     val deep = sin(a)
@@ -175,11 +175,15 @@ fun Pen.owl(facing: Int, alarm: Double, time: Double) {
         at(side * 0.05, -0.46 + deep * 0.03 - alarm * 0.05 * abs(sin(time * 30))) {
             for (s in doubleArrayOf(-1.0, 1.0)) inked(body, THIN) { corners(s * 0.12, -0.22, s * 0.37, -0.42, s * 0.34, -0.08) }
             inked(body, THIN) { oval(0.0, 0.0, 0.36, 0.28) }
-            if (deep > -0.75) {
+            if (deep > -0.75 || asleep) {
                 val look = side * 0.13
                 for (s in doubleArrayOf(-1.0, 1.0)) {
                     val x = look + s * 0.14
-                    inked(if (alarm > 0) "#ffd9d2" else PAPER, THIN) { oval(x, -0.01, 0.135) }
+                    inked(if (asleep) "#8d7bb5" else if (alarm > 0) "#ffd9d2" else PAPER, THIN) { oval(x, -0.01, 0.135) }
+                    if (asleep) {
+                        line(INK, 0.035) { arc(x, -0.03, 0.08, 0.3, PI - 0.3) }
+                        continue
+                    }
                     fill(DANGER) { oval(x + side * 0.05, -0.01 + deep * 0.05, 0.085) }
                     fill(INK) { oval(x + side * 0.07, -0.01 + deep * 0.07, 0.042) }
                 }
@@ -189,13 +193,15 @@ fun Pen.owl(facing: Int, alarm: Double, time: Double) {
     }
 }
 
-/** A paper lantern on a short pole. [by] is who lit it, or -1. */
-fun Pen.lantern(by: Int, missed: Boolean, time: Double, fresh: Double) {
+/** A paper lantern on a short pole, or [loose] in the air. [by] is who lit it, or -1. */
+fun Pen.lantern(by: Int, missed: Boolean, time: Double, fresh: Double, loose: Boolean = false) {
     val lit = by >= 0
-    fill("rgba(27,33,64,.18)") { oval(0.0, 0.0, 0.18, 0.07) }
-    line(INK, 0.06) {
-        moveTo(0.0, 0.0)
-        lineTo(0.0, -0.3)
+    if (!loose) {
+        fill("rgba(27,33,64,.18)") { oval(0.0, 0.0, 0.18, 0.07) }
+        line(INK, 0.06) {
+            moveTo(0.0, 0.0)
+            lineTo(0.0, -0.3)
+        }
     }
     at(0.0, -0.46 + sin(time * 2.4) * 0.015, 1 + fresh * 0.5) {
         inked(if (lit) TINTS[by] else "#9aa3bf", THIN) { box(-0.1, 0.17, 0.2, 0.07, 0.02) }

@@ -74,6 +74,8 @@ class World(val map: GameMap, private val tracks: List<Track>) {
     /** What happened on the last tick. */
     val events = mutableListOf<Event>()
 
+    /** Once all nine are lit the lookouts have nothing left to guard, and nod off. */
+    val asleep get() = takenAt.none { it < 0 }
     val done get() = tick >= TURN_TICKS
     val lightsTaken get() = takenAt.count { it >= 0 }
 
@@ -285,6 +287,7 @@ class World(val map: GameMap, private val tracks: List<Track>) {
     }
 
     private fun look() {
+        if (asleep) return
         for ((i, l) in map.lookouts.withIndex()) {
             val lure = decoys.lastOrNull { near(it.x, it.y, l.at.x, l.at.y, DECOY_RANGE) }
             val goal = if (lure != null) angleOf(lure.x - l.at.x, lure.y - l.at.y) else patrol(l, tick)
@@ -314,10 +317,18 @@ class World(val map: GameMap, private val tracks: List<Track>) {
     /** The outline of what a lookout sees now: itself, then points along the far edge. */
     fun view(lookout: Int): List<Spot> {
         val l = map.lookouts[lookout].at
+        if (asleep) return listOf(l)
         return listOf(l) + (-HALF_CONE..HALF_CONE step VIEW_STEP).map { a ->
             val dx = SIGHT * cosine(heads[lookout] + a) / TILE
             val dy = SIGHT * sine(heads[lookout] + a) / TILE
-            val far = clearFor(l, dx, dy)
+            var far = clearFor(l, dx, dy)
+            // Up to here it is clear. Feel for the edge itself, so that the outline is straight along a wall.
+            var step = SIGHT_STEP
+            while (far < TILE && step > 0) {
+                val on = min(TILE, far + step * TILE / SIGHT)
+                if (!blocksSight(l.x + dx * on / TILE, l.y + dy * on / TILE, l)) far = on
+                step /= 2
+            }
             Spot(l.x + dx * far / TILE, l.y + dy * far / TILE)
         }
     }

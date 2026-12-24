@@ -9,11 +9,14 @@ import nine.Spot
 import nine.TILE
 import org.w3c.dom.CanvasLineCap
 import org.w3c.dom.CanvasLineJoin
+import org.w3c.dom.CanvasTextAlign
+import org.w3c.dom.CENTER
 import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.ROUND
 import kotlinx.browser.window
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -24,7 +27,9 @@ private const val HEDGE = 0.42
 /** Figures are drawn larger than life, to be told apart from across a hall. */
 private const val FIGURE = 1.3
 private const val LANTERN = 1.3
-private val ROOFS = listOf("#f7ead0" to "#e0795a", "#eef0dc" to "#4f9fa8", "#f9e6d3" to "#d99a3d", "#efe9f2" to "#8a7cc2", "#e9f1ee" to "#c96a7c")
+
+/** Floor and front of a walkway, then of each house. */
+private val ROOFS = listOf("#e3e6ee" to "#8e97b5", "#f9ecd2" to "#e0795a", "#e4f1e2" to "#3f9a94", "#f7dfd2" to "#d99a3d", "#e9e4f5" to "#8a7cc2", "#dceef3" to "#c96a7c")
 
 /** Draws a [Frame] on a canvas that fills the window, with the roofs inside [room]. */
 class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement) {
@@ -69,7 +74,63 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             ground(f, me, time)
             standing(f, time)
             fogs(f, time)
+            sparks(f)
+            if (f.asleep) finale(f, time)
         }
+    }
+
+    /** What shows for a moment after something happened. Worked out from the tick, so it also runs backwards. */
+    private fun Pen.sparks(f: Frame) {
+        for ((i, l) in f.map.lights.withIndex()) {
+            val age = (f.tick - f.takenAt[i]) / 26.0
+            if (f.takenAt[i] < 0 || age > 1) continue
+            globalAlpha = 1 - age
+            for (k in 0 until 10) {
+                val a = k * PI / 5 + i
+                val from = 0.45 + 0.9 * age
+                line(if (k % 2 == 0) GLOW else TINTS[f.takenBy[i]], 0.1 * (1 - age) + 0.02) {
+                    seg(l.x.tiles + cos(a) * from, l.y.tiles - 0.3 + sin(a) * from, l.x.tiles + cos(a) * (from + 0.28), l.y.tiles - 0.3 + sin(a) * (from + 0.28))
+                }
+            }
+            globalAlpha = 1.0
+        }
+        for (b in f.runners) {
+            val age = (f.tick - b.caughtAt) / 45.0
+            if (b.caughtAt < 0 || age > 1) continue
+            at(b.x.tiles, b.y.tiles - 1.5 - age * 0.5) {
+                globalAlpha = min(1.0, 3 - 3 * age)
+                inked(DANGER, 0.06) { box(-0.62, -0.3, 1.24, 0.56, 0.16) }
+                fillStyle = "#fff"
+                font = "0.42px 'Lilita One'"
+                textAlign = CanvasTextAlign.CENTER
+                fillText("Seen!", 0.0, 0.13)
+                globalAlpha = 1.0
+            }
+        }
+    }
+
+    /** All nine: the lanterns let go of the roof and rise. */
+    private fun Pen.finale(f: Frame, time: Double) {
+        val since = (f.tick - f.takenAt.max() - 24) / 60.0
+        if (since <= 0) return
+        for (k in 0 until 70) {
+            // Paper scraps, each with its own fall.
+            val x = (k * 0.618 % 1) * (f.map.width + 6) - 3 + sin(time * 2 + k) * 0.3
+            val y = (since * (2.6 + k % 5 * 0.5) + k * 0.37) % (f.map.height + 4) - 3
+            at(x, y) {
+                rotate(time * (1 + k % 3) + k)
+                globalAlpha = min(1.0, since)
+                fill(if (k % 6 == 5) GLOW else TINTS[k % 5]) { box(-0.13, -0.07 * cos(time * 5 + k), 0.26, 0.14 * cos(time * 5 + k)) }
+                globalAlpha = 1.0
+            }
+        }
+    }
+
+    /** How far a lantern has risen, once all nine are lit. */
+    private fun rise(f: Frame, i: Int): Double {
+        if (!f.asleep) return 0.0
+        val t = max(0.0, (f.tick - f.takenAt.max() - 24 - i * 3) / 60.0)
+        return t * t * 0.55
     }
 
     private fun Pen.trail(who: Int, points: List<Pair<Int, Int>>) {
@@ -104,14 +165,14 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         for (r in 0 until m.height) for (c in 0 until m.width) {
             val id = h(c, r)
             if (id < 0) continue
-            val (floor, front) = ROOFS[id % ROOFS.size]
+            val (floor, front) = ROOFS[if (id == 0) 0 else 1 + (id - 1) % (ROOFS.size - 1)]
             val x = c.toDouble()
             val y = r.toDouble()
             if (h(c, r + 1) < 0) facade(x, y + 1, front, c, h(c - 1, r) != id || h(c - 1, r + 1) >= 0, h(c + 1, r) != id || h(c + 1, r + 1) >= 0)
             fillStyle = floor
             fillRect(x - 0.01, y - 0.01, 1.02, 1.02)
             if ((c + r) % 2 == 0) {
-                fillStyle = "rgba(190,150,90,.10)"
+                fillStyle = "rgba(120,100,60,.075)"
                 fillRect(x, y, 1.0, 1.0)
             }
         }
@@ -175,22 +236,30 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         }
     }
 
-    /** Numbers each stretch of roof that hangs together, so that each gets its own colors. */
+    /**
+     * Numbers each stretch of open roof, so that each gets its own colors. Walkways a single tile wide belong
+     * to none and get 0. Sky is -1.
+     */
     private fun houses(m: GameMap): IntArray {
-        val house = IntArray(m.width * m.height) { -1 }
-        var next = 0
+        fun roof(c: Int, r: Int) = !m.isSky(c, r)
+        fun open(c: Int, r: Int) = roof(c, r) && (0..1).any { dr -> (0..1).any { dc ->
+            roof(c - dc, r - dr) && roof(c - dc + 1, r - dr) && roof(c - dc, r - dr + 1) && roof(c - dc + 1, r - dr + 1)
+        } }
+        val house = IntArray(m.width * m.height) { if (roof(it % m.width, it / m.width)) 0 else -1 }
+        var next = 1
         for (start in house.indices) {
-            if (house[start] >= 0 || m.isSky(start % m.width, start / m.width)) continue
-            val open = mutableListOf(start)
-            while (open.isNotEmpty()) {
-                val i = open.removeLast()
-                if (house[i] >= 0) continue
-                house[i] = next
+            if (house[start] != 0 || !open(start % m.width, start / m.width)) continue
+            val todo = mutableListOf(start)
+            while (todo.isNotEmpty()) {
+                val i = todo.removeLast()
                 val c = i % m.width
                 val r = i / m.width
-                for ((dc, dr) in listOf(0 to -1, 1 to 0, 0 to 1, -1 to 0)) {
-                    if (c + dc in 0 until m.width && r + dr in 0 until m.height && !m.isSky(c + dc, r + dr)) open += (r + dr) * m.width + c + dc
-                }
+                if (house[i] != 0 || !open(c, r)) continue
+                house[i] = next
+                if (c > 0) todo += i - 1
+                if (c < m.width - 1) todo += i + 1
+                if (r > 0) todo += i - m.width
+                if (r < m.height - 1) todo += i + m.width
             }
             next++
         }
@@ -208,7 +277,8 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
                 fill(if (down) PAPER else PAIRS[plate]) { mark(plate, 0.17) }
             }
         }
-        for ((i, v) in f.views.withIndex()) {
+        for (v in f.views) {
+            if (v.size < 3) continue
             val o = v[0]
             val g = createRadialGradient(o.x.tiles, o.y.tiles, 0.3, o.x.tiles, o.y.tiles, 6.5)
             g.addColorStop(0.0, "rgba(255,82,71,.62)")
@@ -287,11 +357,13 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         }
         for ((i, l) in m.lookouts.withIndex()) {
             val alarm = f.runners.filter { it.caughtAt < 0 }.maxOfOrNull { it.seen.toDouble() / CATCH_TICKS } ?: 0.0
-            things += l.at.y.tiles + 0.45 to { at(l.at.x.tiles, l.at.y.tiles + 0.15) { at(0.0, 0.0, 1.15) { owl(f.heads[i], alarm, time) } } }
+            things += l.at.y.tiles + 0.45 to { at(l.at.x.tiles, l.at.y.tiles + 0.15) { at(0.0, 0.0, 1.15) { owl(f.heads[i], alarm, f.asleep, time) } } }
         }
         for ((i, l) in m.lights.withIndex()) {
             val fresh = if (f.takenAt[i] < 0) 0.0 else max(0.0, 1 - (f.tick - f.takenAt[i]) / 16.0)
-            put(l.x.tiles, l.y.tiles + 0.2) { at(0.0, 0.0, LANTERN) { lantern(f.takenBy[i], f.missed[i], time + i, fresh) } }
+            val up = rise(f, i)
+            if (up > 0) things += 99.0 to { at(l.x.tiles + sin(time + i) * up * 0.05, l.y.tiles + 0.2 - up, LANTERN) { lantern(f.takenBy[i], false, time + i, 0.0, loose = true) } }
+            else put(l.x.tiles, l.y.tiles + 0.2) { at(0.0, 0.0, LANTERN) { lantern(f.takenBy[i], f.missed[i], time + i, fresh) } }
         }
         for (w in f.weights) put(w.x.tiles, w.y.tiles + 0.2) { weight() }
         for (d in f.decoys) put(d.x.tiles, d.y.tiles + 0.2) { at(0.0, 0.0, FIGURE) { decoy(time, d.left / 60.0) } }
@@ -373,7 +445,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
                 for (k in 0 until 11) {
                     val a = k * 2.4 + sin(time * 0.7 + k) * 0.12
                     val d = r * (0.25 + 0.55 * (k % 4) / 3)
-                    oval(p.x.tiles + kotlin.math.cos(a) * d, p.y.tiles + sin(a) * d * 0.9 - 0.12 * shade, r * 0.36)
+                    oval(p.x.tiles + cos(a) * d, p.y.tiles + sin(a) * d * 0.9 - 0.12 * shade, r * 0.36)
                 }
             }
             globalAlpha = 1.0

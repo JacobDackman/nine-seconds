@@ -1,29 +1,52 @@
 package nine.lab
 
+import nine.LIGHTS
 import nine.MAPS
-import nine.Runner
-import nine.TICKS_PER_SECOND
-import kotlin.math.roundToInt
+import nine.PROOFS
+import nine.Replay
+import nine.World
+import java.io.File
+import java.util.Locale
+
+private const val USAGE = """lab people [map ...]      how simulated people score on each rooftop
+lab prove <file> <seconds> [map ...]
+                             search perfect runs and write them to a file, with the known ones for the other rooftops
+lab codes                    print QR codes of the lines on standard input"""
 
 fun main(args: Array<String>) {
-    if (args.firstOrNull() == "codes") return printCodes()
-    val seconds = args.getOrNull(0)?.toIntOrNull() ?: 10
-    MAPS.withIndex().toList().parallelStream().map { (i, map) ->
-        val solver = Solver(map, seed = i)
-        val o = solver.solve(seconds * 1000L)
-        buildString {
-            appendLine("${map.name}: ${o.lights} lights, last at ${(o.world.lastLight * 10.0 / TICKS_PER_SECOND).roundToInt() / 10.0} s, ${solver.played} runs played")
-            for (ideas in listOf(2, 6, 25)) {
-                val games = List(1500 / ideas / 5) { solver.person(ideas) }
-                val scores = games.map { it.lightsTaken }
-                val caught = games.sumOf { w -> w.bodies.count { it.caught } }.toDouble() / games.size
-                appendLine("  $ideas ideas a turn: ${(1..9).joinToString(" ") { n -> "${scores.count { it == n } * 100 / scores.size}%".padStart(4) }}   mean ${(scores.average() * 10).roundToInt() / 10.0}, ${(caught * 10).roundToInt() / 10.0} caught")
-            }
-            for (r in Runner.entries) {
-                val b = o.world.bodies[r.ordinal]
-                val jobs = o.plan[r.ordinal].joinToString { j -> "${j.to.col},${j.to.row}${if (j.press) " press" else ""}${if (j.notBefore > 0) " @${j.notBefore}" else ""}" }
-                appendLine("  ${r.label.padEnd(6)}${if (b.caught) "caught " else ""}$jobs")
-            }
-        }
-    }.toList().forEach(::println)
+    when (args.firstOrNull()) {
+        "people" -> people(args.drop(1).map { it.toInt() }.ifEmpty { MAPS.indices.toList() })
+        "prove" -> prove(File(args[1]), args[2].toInt(), args.drop(3).map { it.toInt() }.ifEmpty { MAPS.indices.toList() })
+        "codes" -> printCodes()
+        else -> println(USAGE)
+    }
+}
+
+/** Every rooftop at once, on all cores. */
+private fun <T> each(maps: List<Int>, work: (Int) -> T): List<T> = maps.parallelStream().map(work).toList()
+
+private fun people(maps: List<Int>) = each(maps) { m ->
+    MAPS[m].name + listOf(2 to 100, 6 to 40, 20 to 12).joinToString("") { (ideas, games) ->
+        val solver = Solver(MAPS[m], seed = ideas)
+        val worlds = List(games) { solver.person(ideas) }
+        val scores = worlds.map { it.lightsTaken }
+        val spread = (1..LIGHTS).joinToString("") { n -> "%5d%%".format(scores.count { it == n } * 100 / games) }
+        "\n  %2d ideas a turn: %s   mean %.1f, %.1f caught".format(Locale.ROOT, ideas, spread, scores.average(), worlds.map { w -> w.bodies.count { it.caught } }.average())
+    }
+}.forEach(::println)
+
+private fun prove(file: File, seconds: Int, maps: List<Int>) {
+    val runs = PROOFS.toMutableList()
+    each(maps) { m ->
+        val solver = Solver(MAPS[m], seed = m)
+        val best = solver.trim(solver.solve(seconds * 1000L))
+        val replay = Replay(m, 0, best.tracks)
+        check(World.play(MAPS[m], Replay.decode(replay.encode())!!.tracks).lightsTaken == best.lights)
+        println("%-16s %d lanterns, the last at %.1f s, %d caught, %d runs tried".format(Locale.ROOT, MAPS[m].name, best.lights, best.world.lastLight / 60.0, best.world.bodies.count { it.caught }, solver.played))
+        m to replay.encode()
+    }.forEach { (m, code) -> runs[m] = code }
+    file.writeText(
+        "package nine\n\n/** A perfect run for each rooftop, found by `lab prove`. The tests play them, so no rooftop ships that can't be won. */\n" +
+            "val PROOFS = listOf(\n" + runs.joinToString("") { "    \"${it.replace("$", "\\$")}\",\n" } + ")\n",
+    )
 }

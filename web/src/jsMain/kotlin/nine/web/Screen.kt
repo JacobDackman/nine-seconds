@@ -50,6 +50,7 @@ class Screen(private val app: App) {
         click("play") { app.play() }
         click("again") { app.play() }
         click("home") { app.home() }
+        click("perfect") { app.showPerfect() }
         click("rename") { app.rename() }
         click("before") { app.pick(app.map - 1) }
         click("after") { app.pick(app.map + 1) }
@@ -135,9 +136,13 @@ class Screen(private val app: App) {
     private fun title() {
         say("rooftop", MAPS[app.map].name)
         val run = app.backdrop
-        say("banner-crew", run?.crew.orEmpty())
+        say("banner-crew", if (app.perfect) "Perfect run" else run?.crew.orEmpty())
         say("banner-score", run?.let { "${it.lights} of $LIGHTS" }.orEmpty())
-        say("banner-dare", if (app.guest != null) "Can your crew beat it?" else "Best run here. Press any button to beat it.")
+        say("banner-dare", when {
+            app.perfect -> "Found by the solver in our lab. Yours can look different."
+            app.guest != null -> "Can your crew beat it?"
+            else -> "Best run here. Press any button to beat it."
+        })
         val best = app.board.best(app.map).take(BOARD_ROWS)
         changed("board", best.map { it.code }) {
             find("board").innerHTML = ""
@@ -168,6 +173,7 @@ class Screen(private val app: App) {
                 if (e.lights > 0) "Last lantern at ${seconds(e.lastLight)} s." else null,
                 if (caught.isEmpty()) null else "Caught: ${caught.joinToString()}.",
             ).joinToString(" "))
+            find("perfect").hidden = e.lights == LIGHTS
             QrCode.of(link(e))?.let { code(it) }
         }
     }

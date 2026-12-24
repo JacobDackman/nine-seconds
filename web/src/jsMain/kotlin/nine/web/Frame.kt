@@ -24,6 +24,7 @@ class Frame(world: World) {
     val runners = world.bodies.map { Runner(it) }
     val takenAt = world.takenAt.copyOf()
     val takenBy = world.takenBy.copyOf()
+    val asleep = world.asleep
     val missed = world.missed.copyOf()
     val gates = world.gateOpen.copyOf()
     val heads = world.heads.copyOf()

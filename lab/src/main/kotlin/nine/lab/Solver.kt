@@ -24,7 +24,8 @@ typealias Plan = List<List<Job>>
 class Outcome(val plan: Plan, val tracks: List<Track>, val world: World) {
     val lights = world.lightsTaken
     val missed = (0 until LIGHTS).count { world.takenAt[it] < 0 && world.missed[it] }
-    val value = lights * 10_000 + missed * 3_000 - (if (lights == LIGHTS) world.lastLight * 10 else world.takenAt.sumOf { if (it < 0) 0 else it } / 9)
+    private val caught = world.bodies.count { it.caught }
+    val value = lights * 10_000 - caught * 1_000 + missed * 3_000 - (if (lights == LIGHTS) world.lastLight * 10 else world.takenAt.sumOf { if (it < 0) 0 else it } / 9)
 }
 
 /**
@@ -177,6 +178,18 @@ class Solver(private val map: GameMap, seed: Int = 1) {
             if (random.nextInt(200) == 0) best[best.indices.minBy { best[it].value }] = best.maxBy { it.value }
         }
         return best.maxBy { it.value }
+    }
+
+    /** Drops every job a plan does as well without. */
+    fun trim(outcome: Outcome): Outcome {
+        var best = outcome
+        var i = 0
+        while (i < best.plan.sumOf { it.size }) {
+            var n = 0
+            val shorter = play(best.plan.map { jobs -> jobs.filter { n++ != i } })
+            if (shorter.value >= best.value) best = shorter else i++
+        }
+        return best
     }
 
     private companion object {

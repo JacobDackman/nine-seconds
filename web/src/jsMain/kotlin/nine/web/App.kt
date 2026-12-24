@@ -3,6 +3,7 @@ package nine.web
 import kotlinx.browser.window
 import nine.Crews
 import nine.MAPS
+import nine.PROOFS
 import nine.TICKS_PER_SECOND
 import kotlin.js.Date
 import kotlin.random.Random
@@ -34,6 +35,10 @@ class App {
     private var reel = backdrop?.let { reelOf(it) }
     private var pause = 0
 
+    /** The backdrop is the solver's run, not a player's. */
+    var perfect = false
+        private set
+
     /** The backdrop has the screen to itself. */
     var showing = guest != null
         private set
@@ -51,6 +56,7 @@ class App {
 
     fun play() {
         result = null
+        perfect = false
         sound.ready()
         game = Game(map, Random.nextInt(Crews.COUNT), input, sound)
     }
@@ -58,7 +64,16 @@ class App {
     fun home() {
         game = null
         result = null
+        perfect = false
         rest(false)
+    }
+
+    /** Shows a run without a mistake on the rooftop just played. */
+    fun showPerfect() {
+        game = null
+        guest = null
+        perfect = true
+        rest(true)
     }
 
     fun rename() {
@@ -93,6 +108,7 @@ class App {
             r.advance()
         } else if (++pause > PAUSE_TICKS) {
             showing = !showing
+            perfect = false
             rest(showing)
         }
     }
@@ -104,7 +120,10 @@ class App {
         reel = backdrop?.let { reelOf(it) }
     }
 
-    private fun backdropRun() = guest ?: board.best(map).firstOrNull()
+    private fun backdropRun() = when {
+        perfect -> Board.read(PROOFS[map])?.let { Entry(PROOFS[map], "", it) }
+        else -> guest ?: board.best(map).firstOrNull()
+    }
 
     private fun reelOf(e: Entry) = Reel(MAPS[e.replay.map], e.replay.tracks)
 
