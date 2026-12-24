@@ -34,6 +34,7 @@ class Outcome(val plan: Plan, val tracks: List<Track>, val world: World) {
 class Solver(private val map: GameMap, seed: Int = 1) {
     private val random = Random(seed)
     private val gaps = gapsOf(map)
+    private val over = Leaps(map)
     private val ways = HashMap<Pair<Set<Spot>, Boolean>, Ways>()
     private val plates = buildList { for (r in 0 until map.height) for (c in 0 until map.width) if (map.plateAt(c, r) >= 0) add(Spot.of(c, r)) }
     private val floors = buildList {
@@ -48,33 +49,78 @@ class Solver(private val map: GameMap, seed: Int = 1) {
         val world = World(map, tracks)
         val at = IntArray(tracks.size)
         val bridges = plan[Runner.SPAN.ordinal].filter { it.press }.flatMap { gaps[Gap(it.to, it.face)].orEmpty() }.toSet()
+        val walk = waysFor(bridges, false)
+        val fly = waysFor(bridges, true)
         while (!world.done) {
-            for (b in world.bodies) steer(world, b, plan[b.who], at, bridges, tracks[b.who])
+            for (b in world.bodies) steer(world, b, plan[b.who], at, if (b.who == Runner.BOLT.ordinal) fly else walk, tracks[b.who])
             world.step()
         }
         return Outcome(plan, tracks, world)
     }
 
-    private fun steer(world: World, b: Body, jobs: List<Job>, at: IntArray, bridges: Set<Spot>, track: Track) {
+    /** Plays one runner by [jobs] with a person's slowness while the runners before follow their tracks. */
+    private fun playTurn(before: List<Track>, jobs: List<Job>, bridges: Set<Spot>): Pair<Track, World> {
+        val track = Track()
+        val who = before.size
+        val world = World(map, before + track)
+        val at = IntArray(who + 1)
+        val ways = waysFor(bridges, who == Runner.BOLT.ordinal)
+        var pause = random.nextInt(4, 16)
+        var doing = 0
+        while (!world.done) {
+            if (at[who] != doing) {
+                doing = at[who]
+                pause = random.nextInt(4, 16)
+            }
+            if (pause-- > 0) track.add(0, false) else steer(world, world.bodies[who], jobs, at, ways, track)
+            world.step()
+        }
+        played++
+        return track to world
+    }
+
+    /**
+     * Plays all five turns the way a person would: for each runner it imagines [ideas] things to do and does
+     * the best, without a thought for the runners still to come.
+     */
+    fun person(ideas: Int): World {
+        val tracks = mutableListOf<Track>()
+        lateinit var world: World
+        for (r in Runner.entries) {
+            val open = if (tracks.isEmpty()) emptySet() else World.play(map, tracks).bridges.toSet()
+            val best = List(ideas) {
+                val jobs = List(random.nextInt(1, 5)) { randomJob(r.ordinal) }
+                val laid = if (r == Runner.SPAN) jobs.filter { it.press }.flatMap { gaps[Gap(it.to, it.face)].orEmpty() } else emptyList()
+                playTurn(tracks, jobs, open + laid)
+            }.maxBy { (_, w) -> value(w) }
+            tracks += best.first
+            world = best.second
+        }
+        return world
+    }
+
+    private fun value(w: World) = w.lightsTaken * 10 + (0 until LIGHTS).count { w.takenAt[it] < 0 && w.missed[it] } * 4
+
+    private fun steer(world: World, b: Body, jobs: List<Job>, at: IntArray, ways: Ways, track: Track) {
         val job = jobs.getOrNull(at[b.who]) ?: return track.add(0, false)
         val light = map.lights.indexOf(job.to)
         if (light >= 0 && world.takenAt[light] >= 0) {
             at[b.who]++
-            return steer(world, b, jobs, at, bridges, track)
+            return steer(world, b, jobs, at, ways, track)
         }
         if (hypot((b.x - job.to.x).toDouble(), (b.y - job.to.y).toDouble()) <= job.reach) {
             if (world.tick < job.notBefore) return track.add(0, false)
             at[b.who]++
             return track.add(if (job.press) job.face else 0, job.press)
         }
-        val s = waysFor(bridges, b.who).steer(b.x, b.y, job.to, b.usesLeft > 0 && b.leap == 0)
+        // Far from the goal a new look every few ticks is enough.
+        val far = hypot((b.x - job.to.x).toDouble(), (b.y - job.to.y).toDouble()) > TILE
+        if (far && world.tick % LOOK_TICKS != 0 && track.way(world.tick - 1) > 0) return track.add(track.way(world.tick - 1), false)
+        val s = ways.steer(b.x, b.y, job.to, b.usesLeft > 0 && b.leap == 0)
         track.add(s.way, s.leap)
     }
 
-    private fun waysFor(bridges: Set<Spot>, who: Int): Ways {
-        val leaps = who == Runner.BOLT.ordinal
-        return ways.getOrPut(bridges to leaps) { Ways(map, bridges, leaps) }
-    }
+    private fun waysFor(bridges: Set<Spot>, leaps: Boolean) = ways.getOrPut(bridges to leaps) { Ways(map, bridges, if (leaps) over else null) }
 
     private fun randomJob(who: Int): Job = when {
         random.nextInt(3) > 0 -> Job(map.lights.random(random))
@@ -135,6 +181,7 @@ class Solver(private val map: GameMap, seed: Int = 1) {
 
     private companion object {
         const val MOST_JOBS = 6
+        const val LOOK_TICKS = 4
     }
 }
 
