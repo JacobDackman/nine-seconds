@@ -1,5 +1,6 @@
 package nine.lab
 
+import nine.GameMap
 import nine.LIGHTS
 import nine.MAPS
 import nine.PROOFS
@@ -14,6 +15,8 @@ lab prove <file> <seconds> [map ...]
                              search perfect runs and write them to a file, with the known ones for the other rooftops
 lab needs <seconds> [map ...]
                              whose power a rooftop can't be won without, as far as the search can tell
+lab try <seconds> [file ...]
+                             the same for rooftops still being drawn, one text file each
 lab codes                    print QR codes of the lines on standard input"""
 
 fun main(args: Array<String>) {
@@ -21,10 +24,25 @@ fun main(args: Array<String>) {
         "people" -> people(args.drop(1).map { it.toInt() }.ifEmpty { MAPS.indices.toList() })
         "prove" -> prove(File(args[1]), args[2].toInt(), args.drop(3).map { it.toInt() }.ifEmpty { MAPS.indices.toList() })
         "needs" -> needs(args[1].toInt(), args.drop(2).map { it.toInt() }.ifEmpty { MAPS.indices.toList() })
+        "try" -> args.drop(2).map { f -> drawn(File(f)) }.let { all ->
+            each(all.flatMap { m -> WITHOUT.map { m to it } }) { (m, r) ->
+                Triple(m, r, Solver(m, idle = r).solve(args[1].toInt() * 1000L, first = true).lights)
+            }.groupBy { it.first.name }.forEach { (name, found) -> println("%-16s ".format(name) + told(found)) }
+        }
         "codes" -> printCodes()
         else -> println(USAGE)
     }
 }
+
+/** A rooftop from a text file. Its first line may say how far the owls turn: `sweep 40`. */
+private fun drawn(file: File): GameMap {
+    val lines = file.readLines()
+    val sweep = lines[0].takeIf { it.startsWith("sweep ") }?.substringAfter(' ')?.toInt()
+    return GameMap(file.name, lines.drop(if (sweep == null) 0 else 1).map { it.padEnd(20) }, if (sweep == null) GameMap.Watch() else GameMap.Watch(sweep))
+}
+
+/** Whose powers to do without: each runner's, both that fool owls, and nobody's. */
+private val WITHOUT = Runner.entries.map { setOf(it) } + listOf(setOf(Runner.MIST, Runner.JIG), emptySet())
 
 /** Everything at once, on all cores. */
 private fun <A, T> each(things: List<A>, work: (A) -> T): List<T> = things.parallelStream().map(work).toList()
@@ -40,11 +58,13 @@ private fun people(maps: List<Int>) = each(maps) { m ->
 }.forEach(::println)
 
 private fun needs(seconds: Int, maps: List<Int>) {
-    val found = each(maps.flatMap { m -> (Runner.entries + null).map { m to it } }) { (m, r) ->
-        Triple(m, r, Solver(MAPS[m], idle = setOfNotNull(r)).solve(seconds * 1000L, first = true).lights)
+    val found = each(maps.flatMap { m -> WITHOUT.map { m to it } }) { (m, r) ->
+        Triple(m, r, Solver(MAPS[m], idle = r).solve(seconds * 1000L, first = true).lights)
     }
-    for (m in maps) println("%-16s ".format(MAPS[m].name) + found.filter { it.first == m }.joinToString("  ") { (_, r, n) -> "${r?.label ?: "all"} ${if (n == LIGHTS) "-" else "$n"}" })
+    for (m in maps) println("%-16s ".format(MAPS[m].name) + told(found.filter { it.first == m }))
 }
+
+private fun told(found: List<Triple<Any, Set<Runner>, Int>>) = found.joinToString("  ") { (_, r, n) -> "${r.joinToString("+") { it.label }.ifEmpty { "nobody" }} ${if (n == LIGHTS) "-" else "$n"}" }
 
 private fun prove(file: File, seconds: Int, maps: List<Int>) {
     val runs = PROOFS.toMutableList()
