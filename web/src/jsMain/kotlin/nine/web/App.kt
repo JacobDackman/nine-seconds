@@ -44,9 +44,6 @@ class App {
         private set
     val frame get() = game?.frame ?: reel?.frame
 
-    /** What a new game has to beat. */
-    val target get() = guest?.takeIf { it.replay.map == map } ?: board.best(map).firstOrNull()
-
     fun pick(to: Int) {
         map = to.mod(MAPS.size)
         if (booth.map != null) booth.map = map
@@ -102,8 +99,7 @@ class App {
 
     /** The title and the best run take turns. */
     private fun backdropTick() {
-        val r = reel
-        if (r == null) return
+        val r = reel ?: return
         if (!r.done) {
             r.advance()
         } else if (++pause > PAUSE_TICKS) {

@@ -8,6 +8,8 @@
 <meta name="theme-color" content="#5cb8ee">
 <link rel="preload" href="fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
 </head>
 <body>
 <canvas id="stage" aria-hidden="true"></canvas>
@@ -27,11 +29,12 @@
     <p id="uses"></p>
     <p id="hint" aria-live="polite"></p>
   </footer>
+  <p id="call" aria-live="polite"></p>
   <div id="touch"></div>
   <div id="stick" hidden><i></i></div>
   <section id="title">
     <h1><span>Nine</span> <span>Seconds</span></h1>
-    <p id="pitch">Nine lanterns. Nine seconds.<br>All five of the crew are you.</p>
+    <p id="pitch">Nine lanterns. Nine seconds.<br>All five of the crew are you.<br><small>Play them all, or pass it on after every turn.</small></p>
     <button id="play" class="big" type="button">Play</button>
     <div id="board-box">
       <h2>Best crews</h2>

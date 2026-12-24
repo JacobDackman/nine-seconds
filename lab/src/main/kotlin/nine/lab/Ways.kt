@@ -99,8 +99,6 @@ class Ways(private val map: GameMap, bridges: Set<Spot>, private val leaps: Leap
         return true
     }
 
-    fun distance(x: Int, y: Int, to: Spot): Double = near(field(to), x, y)
-
     private fun near(far: DoubleArray, x: Int, y: Int): Double {
         var best = Double.MAX_VALUE
         val cx = x.floorDiv(CELL)

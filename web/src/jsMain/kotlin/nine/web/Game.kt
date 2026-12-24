@@ -34,7 +34,7 @@ class Game(val mapNumber: Int, var crew: Int, private val input: Input, private 
     fun tick() {
         since++
         when (phase) {
-            Phase.READY -> if ((input.way > 0 || input.pressed) && since > SETTLE) {
+            Phase.READY -> if (input.way > 0 && since > SETTLE) {
                 enter(Phase.PLAY)
                 play()
             }

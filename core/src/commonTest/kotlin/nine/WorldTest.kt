@@ -11,9 +11,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private const val RIGHT = 1
-private const val DOWN = 5
-private const val LEFT = 9
-private const val UP = 13
 
 /** A small roof for one rule at a time. The lights and the runners a test doesn't use sit in a side room. */
 private fun roof(vararg rows: String, watch: GameMap.Watch = GameMap.Watch(sweep = 0)): GameMap {

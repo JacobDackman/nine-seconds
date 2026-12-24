@@ -1,0 +1,10 @@
+{
+  "name": "Nine Seconds",
+  "short_name": "Nine Seconds",
+  "description": "Nine lanterns, nine seconds, and all five of the crew are you.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "background_color": "#9fdcf7",
+  "theme_color": "#5cb8ee",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

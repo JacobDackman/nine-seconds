@@ -1,7 +1,6 @@
 package nine.lab
 
 import nine.Body
-import nine.CIRCLE
 import nine.GameMap
 import nine.LIGHTS
 import nine.REACH
@@ -167,9 +166,8 @@ class Solver(private val map: GameMap, seed: Int = 1) {
     fun solve(millis: Long, first: Boolean = false, starts: Int = 6): Outcome {
         val until = System.currentTimeMillis() + millis
         val best = MutableList(starts) { play(Runner.entries.map { r -> List(2) { randomJob(r.ordinal) } }) }
-        var heat = 1.0
         while (System.currentTimeMillis() < until) {
-            heat = (until - System.currentTimeMillis()).toDouble() / millis
+            val heat = (until - System.currentTimeMillis()).toDouble() / millis
             for (i in best.indices) {
                 val o = play(change(best[i].plan))
                 if (o.value >= best[i].value - heat * 1500 * random.nextDouble().let { it * it * it }) best[i] = o
@@ -214,6 +212,3 @@ private fun gapsOf(map: GameMap): Map<Gap, List<Spot>> = buildMap {
         }
     }
 }
-
-/** The way that points at an angle. */
-fun wayOf(angle: Int) = (angle + CIRCLE / WAYS / 2).mod(CIRCLE) * WAYS / CIRCLE + 1

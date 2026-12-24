@@ -13,7 +13,12 @@ class Entry(val code: String, val day: String, val replay: Replay) {
     val lights = end.lightsTaken
     val lastLight = end.lastLight
     val crew get() = Crews.name(replay.crew)
+
+    fun beats(other: Entry) = ORDER.compare(this, other) < 0
 }
+
+/** More lanterns first, then the faster crew. */
+private val ORDER = compareBy<Entry>({ -it.lights }, { it.lastLight })
 
 /** The best runs on this machine. Kept in the browser, so a booth needs no network. */
 class Board {
@@ -53,7 +58,7 @@ class Board {
         while (true) try {
             window.localStorage.setItem(KEY, entries.joinToString("\n") { "${it.day} ${it.code}" })
             return
-        } catch (e: Throwable) {
+        } catch (_: Throwable) {
             if (entries.isEmpty()) return
             entries.removeAt(0)
         }
@@ -66,7 +71,6 @@ class Board {
 
     companion object {
         private const val KEY = "nine.board"
-        private val ORDER = compareBy<Entry>({ -it.lights }, { it.lastLight })
 
         /** A run from its code, if it is one and its rooftop exists. */
         fun read(code: String) = Replay.decode(code)?.takeIf { it.map in MAPS.indices }

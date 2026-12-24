@@ -15,11 +15,6 @@ class Track {
         if (length < TURN_TICKS) ticks[length++] = (way + if (button) BUTTON_BIT else 0).toByte()
     }
 
-    fun copy() = Track().also { t ->
-        ticks.copyInto(t.ticks)
-        t.length = length
-    }
-
     override fun equals(other: Any?) = other is Track && length == other.length && ticks.contentEquals(other.ticks)
     override fun hashCode() = ticks.contentHashCode()
 

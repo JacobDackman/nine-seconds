@@ -80,6 +80,7 @@ class Screen(private val app: App) {
         find("mute").classList.toggle("off", app.sound.muted)
         say("pin", if (app.booth.map == null) "Keep this rooftop every day" else "Back to a new rooftop a day")
         status(f, game)
+        call(game)
         when {
             game == null -> title()
             game.phase == Game.Phase.END -> end()
@@ -99,6 +100,14 @@ class Screen(private val app: App) {
             li.classList.toggle("out", (f.runners.getOrNull(i)?.caughtAt ?: -1) >= 0)
         }
     }
+
+    /** One line across the roofs when something new begins. */
+    private fun call(game: Game?) = say("call", when {
+        game == null -> ""
+        game.phase == Game.Phase.REWIND && game.me < Runner.entries.lastIndex -> Runner.entries.let { "${it[game.me].label} will do it all again. Now you’re ${it[game.me + 1].label}." }
+        game.phase == Game.Phase.REWIND -> "Now all five of you, together."
+        else -> ""
+    })
 
     private fun lanterns(list: HTMLElement) = List(LIGHTS) { add(list, "li") }
 
@@ -169,6 +178,7 @@ class Screen(private val app: App) {
             val rank = app.board.best(e.replay.map).indexOfFirst { it.code == e.code } + 1
             val caught = app.frame!!.runners.filter { it.caughtAt >= 0 }.map { Runner.entries[it.who].label }
             say("detail", listOfNotNull(
+                app.guest?.let { g -> if (e.beats(g)) "You beat ${g.crew}!" else "${g.crew} still lead with ${g.lights}." },
                 if (rank == 1) "Best run here so far." else "Number $rank here.",
                 if (e.lights > 0) "Last lantern at ${seconds(e.lastLight)} s." else null,
                 if (caught.isEmpty()) null else "Caught: ${caught.joinToString()}.",
