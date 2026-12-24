@@ -1,0 +1,159 @@
+package nine.lab
+
+import nine.Body
+import nine.CIRCLE
+import nine.GameMap
+import nine.LIGHTS
+import nine.REACH
+import nine.Runner
+import nine.Spot
+import nine.TILE
+import nine.TURN_TICKS
+import nine.Track
+import nine.WAYS
+import nine.World
+import kotlin.math.hypot
+import kotlin.random.Random
+
+/** One thing for a runner to do: get to a place, maybe wait there, maybe press. */
+data class Job(val to: Spot, val press: Boolean = false, val face: Int = 0, val notBefore: Int = 0, val reach: Int = REACH - 40)
+
+/** What every runner does, in order. */
+typealias Plan = List<List<Job>>
+
+class Outcome(val plan: Plan, val tracks: List<Track>, val world: World) {
+    val lights = world.lightsTaken
+    val missed = (0 until LIGHTS).count { world.takenAt[it] < 0 && world.missed[it] }
+    val value = lights * 10_000 + missed * 3_000 - (if (lights == LIGHTS) world.lastLight * 10 else world.takenAt.sumOf { if (it < 0) 0 else it } / 9)
+}
+
+/**
+ * Looks for a way to take all nine lights on a map. It thinks in errands (this light, that plate, fog here)
+ * and leaves the footwork to [Ways], then keeps what plays out best and changes it a little at a time.
+ */
+class Solver(private val map: GameMap, seed: Int = 1) {
+    private val random = Random(seed)
+    private val gaps = gapsOf(map)
+    private val ways = HashMap<Pair<Set<Spot>, Boolean>, Ways>()
+    private val plates = buildList { for (r in 0 until map.height) for (c in 0 until map.width) if (map.plateAt(c, r) >= 0) add(Spot.of(c, r)) }
+    private val floors = buildList {
+        for (r in 0 until map.height) for (c in 0 until map.width) if (!map.isWall(c, r) && !map.isSky(c, r)) add(Spot.of(c, r))
+    }
+    var played = 0
+        private set
+
+    fun play(plan: Plan): Outcome {
+        played++
+        val tracks = Runner.entries.map { Track() }
+        val world = World(map, tracks)
+        val at = IntArray(tracks.size)
+        val bridges = plan[Runner.SPAN.ordinal].filter { it.press }.flatMap { gaps[Gap(it.to, it.face)].orEmpty() }.toSet()
+        while (!world.done) {
+            for (b in world.bodies) steer(world, b, plan[b.who], at, bridges, tracks[b.who])
+            world.step()
+        }
+        return Outcome(plan, tracks, world)
+    }
+
+    private fun steer(world: World, b: Body, jobs: List<Job>, at: IntArray, bridges: Set<Spot>, track: Track) {
+        val job = jobs.getOrNull(at[b.who]) ?: return track.add(0, false)
+        val light = map.lights.indexOf(job.to)
+        if (light >= 0 && world.takenAt[light] >= 0) {
+            at[b.who]++
+            return steer(world, b, jobs, at, bridges, track)
+        }
+        if (hypot((b.x - job.to.x).toDouble(), (b.y - job.to.y).toDouble()) <= job.reach) {
+            if (world.tick < job.notBefore) return track.add(0, false)
+            at[b.who]++
+            return track.add(if (job.press) job.face else 0, job.press)
+        }
+        val s = waysFor(bridges, b.who).steer(b.x, b.y, job.to, b.usesLeft > 0 && b.leap == 0)
+        track.add(s.way, s.leap)
+    }
+
+    private fun waysFor(bridges: Set<Spot>, who: Int): Ways {
+        val leaps = who == Runner.BOLT.ordinal
+        return ways.getOrPut(bridges to leaps) { Ways(map, bridges, leaps) }
+    }
+
+    private fun randomJob(who: Int): Job = when {
+        random.nextInt(3) > 0 -> Job(map.lights.random(random))
+        who == Runner.BRICK.ordinal && plates.isNotEmpty() -> Job(plates.random(random), press = true, reach = TILE - 100)
+        who == Runner.SPAN.ordinal && gaps.isNotEmpty() -> gaps.keys.random(random).let { Job(it.from, press = true, face = it.face, reach = 200) }
+        who == Runner.MIST.ordinal || who == Runner.JIG.ordinal ->
+            Job(floors.random(random), press = true, notBefore = random.nextInt(0, TURN_TICKS), reach = 300)
+        plates.isNotEmpty() -> Job(plates.random(random), notBefore = random.nextInt(0, TURN_TICKS), reach = 300)
+        else -> Job(map.lights.random(random))
+    }
+
+    private fun change(plan: Plan): Plan {
+        val next = plan.map { it.toMutableList() }.toMutableList()
+        repeat(1 + random.nextInt(3)) {
+            val who = random.nextInt(next.size)
+            val jobs = next[who]
+            when (random.nextInt(7)) {
+                0, 1 -> jobs.add(random.nextInt(jobs.size + 1), randomJob(who))
+                2 -> if (jobs.isNotEmpty()) jobs.removeAt(random.nextInt(jobs.size))
+                3 -> if (jobs.isNotEmpty()) jobs[random.nextInt(jobs.size)] = randomJob(who)
+                4 -> if (jobs.size > 1) jobs.add(random.nextInt(jobs.size), jobs.removeAt(random.nextInt(jobs.size)))
+                5 -> {
+                    // Hand a light to somebody else.
+                    val i = jobs.indices.filter { !jobs[it].press }.randomOrNull(random) ?: return@repeat
+                    val light = jobs.removeAt(i)
+                    val other = next.random(random)
+                    other.add(random.nextInt(other.size + 1), light)
+                }
+                else -> if (jobs.isNotEmpty()) {
+                    val i = random.nextInt(jobs.size)
+                    val j = jobs[i]
+                    val later = if (random.nextInt(4) == 0) 0 else (j.notBefore + random.nextInt(-60, 61)).coerceIn(0, TURN_TICKS)
+                    val near = floors.filter { hypot((it.x - j.to.x).toDouble(), (it.y - j.to.y).toDouble()) < 2.5 * TILE }
+                    val moves = j.press && who >= Runner.MIST.ordinal && random.nextBoolean()
+                    jobs[i] = if (moves) j.copy(to = near.random(random)) else j.copy(notBefore = later)
+                }
+            }
+        }
+        return next.map { it.take(MOST_JOBS) }
+    }
+
+    /** Searches for [millis], from [starts] beginnings at once, and stops early at nine lights if [first]. */
+    fun solve(millis: Long, first: Boolean = false, starts: Int = 6): Outcome {
+        val until = System.currentTimeMillis() + millis
+        val best = MutableList(starts) { play(Runner.entries.map { r -> List(2) { randomJob(r.ordinal) } }) }
+        var heat = 1.0
+        while (System.currentTimeMillis() < until) {
+            heat = (until - System.currentTimeMillis()).toDouble() / millis
+            for (i in best.indices) {
+                val o = play(change(best[i].plan))
+                if (o.value >= best[i].value - heat * 1500 * random.nextDouble().let { it * it * it }) best[i] = o
+                if (first && o.lights == LIGHTS) return o
+            }
+            if (random.nextInt(200) == 0) best[best.indices.minBy { best[it].value }] = best.maxBy { it.value }
+        }
+        return best.maxBy { it.value }
+    }
+
+    private companion object {
+        const val MOST_JOBS = 6
+    }
+}
+
+/** A place to stand and a way to face that lets Span cross a gap. */
+data class Gap(val from: Spot, val face: Int)
+
+private fun gapsOf(map: GameMap): Map<Gap, List<Spot>> = buildMap {
+    for (r in 0 until map.height) for (c in 0 until map.width) {
+        if (map.isWall(c, r) || map.isSky(c, r)) continue
+        for ((q, d) in listOf(1 to 0, 0 to 1, -1 to 0, 0 to -1).withIndex()) {
+            val sky = generateSequence(1) { it + 1 }.map { Spot.of(c + d.first * it, r + d.second * it) }.take(World.BRIDGE_TILES + 1)
+                .takeWhile { map.isSky(it.col, it.row) }.toList()
+            if (sky.size !in 1..World.BRIDGE_TILES) continue
+            val end = Spot.of(c + d.first * (sky.size + 1), r + d.second * (sky.size + 1))
+            if (map.isWall(end.col, end.row) || map.isSky(end.col, end.row)) continue
+            put(Gap(Spot.of(c, r), 1 + q * WAYS / 4), sky)
+        }
+    }
+}
+
+/** The way that points at an angle. */
+fun wayOf(angle: Int) = (angle + CIRCLE / WAYS / 2).mod(CIRCLE) * WAYS / CIRCLE + 1
