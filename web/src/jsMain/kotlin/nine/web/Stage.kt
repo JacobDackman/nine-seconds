@@ -4,6 +4,8 @@ import nine.CATCH_TICKS
 import nine.FOG_RADIUS
 import nine.GameMap
 import nine.LEAP_TICKS
+import nine.Runner
+import nine.Spot
 import nine.TILE
 import org.w3c.dom.CanvasLineCap
 import org.w3c.dom.CanvasLineJoin
@@ -18,6 +20,10 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 private const val HEDGE = 0.42
+
+/** Figures are drawn larger than life, to be told apart from across a hall. */
+private const val FIGURE = 1.3
+private const val LANTERN = 1.3
 private val ROOFS = listOf("#f7ead0" to "#e0795a", "#eef0dc" to "#4f9fa8", "#f9e6d3" to "#d99a3d", "#efe9f2" to "#8a7cc2", "#e9f1ee" to "#c96a7c")
 
 /** Draws a [Frame] on a canvas that fills the window, with the roofs inside [room]. */
@@ -223,10 +229,35 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             fillStyle = g
             fillRect(l.x.tiles - 1.3, l.y.tiles - 1.3, 2.6, 2.6)
         }
+        if (me >= 0) aim(f, me, time)
         f.runners.getOrNull(me)?.let { b ->
             val pulse = 0.04 * sin(time * 6)
-            line("#fff", 0.16) { oval(b.x.tiles, b.y.tiles, 0.46 + pulse, 0.3 + pulse) }
-            line(TINTS[me], 0.09) { oval(b.x.tiles, b.y.tiles, 0.46 + pulse, 0.3 + pulse) }
+            line("#fff", 0.16) { oval(b.x.tiles, b.y.tiles, 0.54 + pulse, 0.34 + pulse) }
+            line(TINTS[me], 0.09) { oval(b.x.tiles, b.y.tiles, 0.54 + pulse, 0.34 + pulse) }
+        }
+    }
+
+    /** Shows what the button would do: a bridge about to be, a landing, a plate that wants a brick. */
+    private fun Pen.aim(f: Frame, me: Int, time: Double) {
+        val who = Runner.entries[me]
+        // A leap over plain floor needs no telling.
+        if (who == Runner.BOLT && f.aim.none { overSky(f, it) }) return
+        globalAlpha = 0.65 + 0.3 * sin(time * 9)
+        for (s in f.aim) at(s.x.tiles, s.y.tiles) {
+            setLineDash(arrayOf(0.16, 0.12))
+            for ((color, width) in listOf("#fff" to 0.15, TINTS[me] to 0.075)) line(color, width) {
+                if (who == Runner.BOLT) oval(0.0, 0.0, 0.42, 0.3) else box(-0.43, -0.43, 0.86, 0.86, 0.1)
+            }
+            setLineDash(arrayOf())
+        }
+        globalAlpha = 1.0
+    }
+
+    private fun overSky(f: Frame, to: Spot): Boolean {
+        val b = f.runners.last()
+        return (1..11).any { i ->
+            val s = Spot(b.x + (to.x - b.x) * i / 12, b.y + (to.y - b.y) * i / 12)
+            f.map.isSky(s.col, s.row)
         }
     }
 
@@ -256,21 +287,21 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         }
         for ((i, l) in m.lookouts.withIndex()) {
             val alarm = f.runners.filter { it.caughtAt < 0 }.maxOfOrNull { it.seen.toDouble() / CATCH_TICKS } ?: 0.0
-            things += l.at.y.tiles + 0.45 to { at(l.at.x.tiles, l.at.y.tiles + 0.15) { owl(f.heads[i], alarm, time) } }
+            things += l.at.y.tiles + 0.45 to { at(l.at.x.tiles, l.at.y.tiles + 0.15) { at(0.0, 0.0, 1.15) { owl(f.heads[i], alarm, time) } } }
         }
         for ((i, l) in m.lights.withIndex()) {
             val fresh = if (f.takenAt[i] < 0) 0.0 else max(0.0, 1 - (f.tick - f.takenAt[i]) / 16.0)
-            put(l.x.tiles, l.y.tiles + 0.2) { lantern(f.takenBy[i], f.missed[i], time + i, fresh) }
+            put(l.x.tiles, l.y.tiles + 0.2) { at(0.0, 0.0, LANTERN) { lantern(f.takenBy[i], f.missed[i], time + i, fresh) } }
         }
         for (w in f.weights) put(w.x.tiles, w.y.tiles + 0.2) { weight() }
-        for (d in f.decoys) put(d.x.tiles, d.y.tiles + 0.2) { decoy(time, d.left / 60.0) }
+        for (d in f.decoys) put(d.x.tiles, d.y.tiles + 0.2) { at(0.0, 0.0, FIGURE) { decoy(time, d.left / 60.0) } }
         for (b in f.runners) put(b.x.tiles, b.y.tiles + 0.22) {
             val air = if (b.leap > 0) sin(PI * b.leap / LEAP_TICKS) * 0.8 else 0.0
             val out = b.caughtAt >= 0
             if (out) globalAlpha = 0.38
-            runner(b.who, b.facing, f.tick * 0.34 + b.who, b.moving, air)
+            at(0.0, 0.0, FIGURE) { runner(b.who, b.facing, f.tick * 0.34 + b.who, b.moving, air) }
             globalAlpha = 1.0
-            if (!out && b.seen > 0) at(0.0, -1.15) { alarm(b.seen.toDouble() / CATCH_TICKS) }
+            if (!out && b.seen > 0) at(0.0, -1.45) { alarm(b.seen.toDouble() / CATCH_TICKS) }
         }
         things.sortBy { it.first }
         for ((_, draw) in things) draw()

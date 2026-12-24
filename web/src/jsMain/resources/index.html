@@ -31,15 +31,46 @@
   <div id="stick" hidden><i></i></div>
   <section id="title">
     <h1><span>Nine</span> <span>Seconds</span></h1>
-    <p>Nine lanterns. Nine seconds.<br>All five of the team are you.</p>
-    <button id="play" type="button">Play</button>
+    <p id="pitch">Nine lanterns. Nine seconds.<br>All five of the crew are you.</p>
+    <button id="play" class="big" type="button">Play</button>
+    <div id="board-box">
+      <h2>Best crews</h2>
+      <ol id="board"></ol>
+    </div>
+    <nav aria-label="Rooftop">
+      <button id="before" type="button" aria-label="Rooftop before">‹</button>
+      <span id="rooftop"></span>
+      <button id="after" type="button" aria-label="Next rooftop">›</button>
+    </nav>
+  </section>
+  <section id="watch">
+    <p><b id="banner-crew"></b> <span id="banner-score"></span> <span id="banner-dare"></span></p>
   </section>
   <section id="end" aria-live="polite">
-    <p id="score"></p>
-    <h2 id="verdict"></h2>
-    <p id="detail"></p>
-    <button id="again" type="button">Play again</button>
+    <div class="sheet">
+      <p id="score"></p>
+      <h2 id="verdict"></h2>
+      <p class="crew"><b id="crew"></b> <button id="rename" class="plain" type="button">Another name</button></p>
+      <p id="detail"></p>
+      <button id="again" class="big" type="button">Play again</button>
+    </div>
+    <div class="sheet" id="take">
+      <canvas id="code" role="img" aria-label="QR code with a link to this run"></canvas>
+      <p>Scan it and take your run home.<br>Friends can watch it and try to beat it.</p>
+      <button id="share" class="plain" type="button">Share the link</button>
+    </div>
   </section>
+  <menu>
+    <button id="home" class="plain" type="button" aria-label="Start over"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4v4.5h4.5"/></svg></button>
+    <button id="mute" class="plain" type="button" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.500-4H4z"/><path class="on" d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
+  </menu>
+  <div id="staff" hidden role="dialog" aria-label="For the booth staff">
+    <h2>For the booth staff</h2>
+    <button id="pin" class="plain" type="button"></button>
+    <button id="export" class="plain" type="button">Save all runs as a table</button>
+    <button id="clear" class="plain" type="button">Empty the board</button>
+    <button id="staff-close" class="plain" type="button">Close</button>
+  </div>
 </main>
 <script type="module" src="./nine-seconds-web.mjs"></script>
 </body>

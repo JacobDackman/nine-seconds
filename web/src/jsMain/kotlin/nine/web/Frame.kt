@@ -35,4 +35,7 @@ class Frame(world: World) {
     /** For each lookout, the edge of what it sees, as corners in tiles. */
     val views = world.map.lookouts.indices.map { world.view(it) }
     val events = world.events.toList()
+
+    /** What the last runner's button would do now. */
+    val aim = world.aim(world.bodies.last())
 }

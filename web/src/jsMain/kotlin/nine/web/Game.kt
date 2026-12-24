@@ -1,15 +1,14 @@
 package nine.web
 
-import nine.GameMap
-import nine.LIGHTS
+import nine.MAPS
+import nine.Replay
 import nine.Runner
 import nine.TICKS_PER_SECOND
 import nine.TURN_TICKS
 import nine.Track
-import nine.World
 
-/** One go at a map, from the first runner to the replay everybody watches. */
-class Game(val map: GameMap, private val input: Input, private val hear: (Frame) -> Unit) {
+/** One go at a rooftop, from the first runner to the replay everybody watches. */
+class Game(val mapNumber: Int, var crew: Int, private val input: Input, private val sound: Sound) {
     enum class Phase { READY, PLAY, REWIND, SHOW, END }
 
     var phase = Phase.READY
@@ -18,16 +17,15 @@ class Game(val map: GameMap, private val input: Input, private val hear: (Frame)
     /** The runner being played, or -1 once all five have run. */
     var me = 0
         private set
-    val tracks = mutableListOf(Track())
-    private var world = World(map, tracks)
-    private val film = mutableListOf(Frame(world))
-    private var shown = 0
+    private var reel = Reel(MAPS[mapNumber], listOf(Track()))
 
     /** Ticks since the phase began. */
-    var since = 0
-        private set
-    val frame get() = film[shown]
-    val score get() = frame.takenAt.count { it >= 0 }
+    private var since = 0
+
+    /** Seconds without a hand on the controls. */
+    val idle get() = if (phase == Phase.READY || phase == Phase.END) since / TICKS_PER_SECOND else 0
+    val frame get() = reel.frame
+    val replay get() = Replay(mapNumber, crew, reel.tracks)
 
     /** Where each earlier runner went, for planning the next turn. */
     var trails = emptyList<List<Pair<Int, Int>>>()
@@ -44,10 +42,10 @@ class Game(val map: GameMap, private val input: Input, private val hear: (Frame)
             Phase.REWIND -> {
                 // Slow at both ends, fast in between.
                 val t = since.toDouble() / REWIND_TICKS
-                shown = ((TURN_TICKS) * (1 - t * t * (3 - 2 * t))).toInt().coerceIn(0, film.lastIndex)
+                reel.windTo((TURN_TICKS * (1 - t * t * (3 - 2 * t))).toInt())
                 if (since >= REWIND_TICKS) next()
             }
-            Phase.SHOW -> if (world.done) {
+            Phase.SHOW -> if (reel.done) {
                 if (since > TURN_TICKS + LINGER) enter(Phase.END)
             } else advance()
             Phase.END -> {}
@@ -55,34 +53,30 @@ class Game(val map: GameMap, private val input: Input, private val hear: (Frame)
     }
 
     private fun play() {
-        tracks.last().add(input.way, input.button)
+        reel.tracks.last().add(input.way, input.button)
         advance()
-        if (world.done) {
-            trails = world.bodies.map { b -> film.filterIndexed { i, _ -> i % 6 == 0 }.map { it.runners[b.who].x to it.runners[b.who].y } }
-            enter(Phase.REWIND)
-        }
+        if (!reel.done) return
+        trails = reel.trails()
+        sound.rewind()
+        enter(Phase.REWIND)
     }
 
     private fun advance() {
-        world.step()
-        film += Frame(world)
-        shown = film.lastIndex
-        hear(frame)
+        reel.advance()
+        sound.hear(reel.frame)
     }
 
     private fun next() {
         if (me < Runner.entries.lastIndex) {
             me++
-            tracks += Track()
+            reel = Reel(reel.map, reel.tracks + Track())
+            sound.ready()
             enter(Phase.READY)
         } else {
             me = -1
+            reel = Reel(reel.map, reel.tracks)
             enter(Phase.SHOW)
         }
-        world = World(map, tracks)
-        film.clear()
-        film += Frame(world)
-        shown = 0
     }
 
     private fun enter(p: Phase) {
@@ -90,12 +84,11 @@ class Game(val map: GameMap, private val input: Input, private val hear: (Frame)
         since = 0
     }
 
-    companion object {
+    private companion object {
         const val REWIND_TICKS = 5 * TICKS_PER_SECOND / 4
         const val LINGER = TICKS_PER_SECOND
 
         /** Ticks before a new turn takes input, so that a key still held from the last one doesn't start it. */
         const val SETTLE = 24
-        const val ALL = LIGHTS
     }
 }

@@ -174,37 +174,63 @@ class World(val map: GameMap, private val tracks: List<Track>) {
 
     fun hasBridge(col: Int, row: Int) = bridges.any { it.col == col && it.row == row }
 
-    private fun act(b: Body): Boolean = when (Runner.entries[b.who]) {
-        Runner.BRICK -> setWeight(b)
-        Runner.SPAN -> layBridge(b)
-        Runner.BOLT -> leap(b)
-        Runner.MIST -> {
-            fogs += Patch(b.x, b.y, tick, tick + FOG_TICKS)
-            tell(Event.Kind.FOG, b.who, b.x, b.y)
-            true
-        }
-        Runner.JIG -> {
-            decoys += Patch(b.x, b.y, tick, tick + DECOY_TICKS)
-            tell(Event.Kind.DECOY, b.who, b.x, b.y)
-            true
-        }
+    /**
+     * Where the button would do something for a runner now: the plate for a brick, the sky a bridge would
+     * cover, the landing of a leap. Empty for fog and dummies, which work anywhere.
+     */
+    fun aim(b: Body): List<Spot> = when {
+        b.caught || b.usesLeft == 0 || b.leap > 0 -> emptyList()
+        b.who == Runner.BRICK.ordinal -> listOfNotNull(plateNear(b))
+        b.who == Runner.SPAN.ordinal -> gapAhead(b)
+        b.who == Runner.BOLT.ordinal -> listOfNotNull(landing(b))
+        else -> emptyList()
     }
 
-    /** Leaves a weight on the plate underfoot, or one close by. */
-    private fun setWeight(b: Body): Boolean {
+    private fun act(b: Body): Boolean {
+        val aim = aim(b)
+        val runner = Runner.entries[b.who]
+        if (aim.isEmpty() && runner != Runner.MIST && runner != Runner.JIG) return false
+        when (runner) {
+            Runner.BRICK -> {
+                weights += aim
+                tell(Event.Kind.WEIGHT, b.who, aim[0].x, aim[0].y)
+            }
+            Runner.SPAN -> {
+                bridges += aim
+                tell(Event.Kind.BRIDGE, b.who, aim[aim.size / 2].x, aim[aim.size / 2].y)
+            }
+            Runner.BOLT -> {
+                b.fromX = b.x
+                b.fromY = b.y
+                b.leapX = aim[0].x
+                b.leapY = aim[0].y
+                b.leap = LEAP_TICKS
+                tell(Event.Kind.LEAP, b.who, b.x, b.y)
+            }
+            Runner.MIST -> {
+                fogs += Patch(b.x, b.y, tick, tick + FOG_TICKS)
+                tell(Event.Kind.FOG, b.who, b.x, b.y)
+            }
+            Runner.JIG -> {
+                decoys += Patch(b.x, b.y, tick, tick + DECOY_TICKS)
+                tell(Event.Kind.DECOY, b.who, b.x, b.y)
+            }
+        }
+        return true
+    }
+
+    /** The free plate underfoot, or one close by. */
+    private fun plateNear(b: Body): Spot? {
         val here = Spot(b.x, b.y)
         for (r in here.row - 1..here.row + 1) for (c in here.col - 1..here.col + 1) {
             val s = Spot.of(c, r)
-            if (map.plateAt(c, r) < 0 || s in weights || max(abs(s.x - b.x), abs(s.y - b.y)) > TILE) continue
-            weights += s
-            tell(Event.Kind.WEIGHT, b.who, s.x, s.y)
-            return true
+            if (map.plateAt(c, r) >= 0 && s !in weights && max(abs(s.x - b.x), abs(s.y - b.y)) <= TILE) return s
         }
-        return false
+        return null
     }
 
-    /** Lays a bridge over the gap ahead, if the far side is no more than [BRIDGE_TILES] away. */
-    private fun layBridge(b: Body): Boolean {
+    /** The open sky straight ahead, if there is roof on the far side no more than [BRIDGE_TILES] away. */
+    private fun gapAhead(b: Body): List<Spot> {
         val quarter = ((b.facing + CIRCLE / 8) / (CIRCLE / 4)) % 4
         val dc = intArrayOf(1, 0, -1, 0)[quarter]
         val dr = intArrayOf(0, 1, 0, -1)[quarter]
@@ -221,35 +247,21 @@ class World(val map: GameMap, private val tracks: List<Track>) {
             c += dc
             r += dr
         }
-        if (gap.isEmpty() || gap.size > BRIDGE_TILES || map.isSky(c, r) || map.isWall(c, r)) return false
-        bridges += gap
-        tell(Event.Kind.BRIDGE, b.who, gap[gap.size / 2].x, gap[gap.size / 2].y)
-        return true
+        return if (gap.size > BRIDGE_TILES || map.isSky(c, r) || map.isWall(c, r)) emptyList() else gap
     }
 
-    /** Leaps ahead, over open sky but not through walls, to the farthest place there is to land. */
-    private fun leap(b: Body): Boolean {
+    /** The farthest place to land ahead, over open sky but not through walls or shut gates. */
+    private fun landing(b: Body): Spot? {
         val dx = cosine(b.facing)
         val dy = sine(b.facing)
-        var clear = 0
-        var land = 0
-        while (clear < LEAP_LENGTH) {
-            clear += LEAP_STEP
-            val x = b.x + dx * clear / TILE
-            val y = b.y + dy * clear / TILE
-            val c = x.floorDiv(TILE)
-            val r = y.floorDiv(TILE)
-            if (map.isWall(c, r) || map.gateAt(c, r).let { it >= 0 && !gateOpen[it] }) break
-            if (canStand(x, y)) land = clear
+        var land: Spot? = null
+        for (d in LEAP_STEP..LEAP_LENGTH step LEAP_STEP) {
+            val s = Spot(b.x + dx * d / TILE, b.y + dy * d / TILE)
+            val g = map.gateAt(s.x.floorDiv(TILE), s.y.floorDiv(TILE))
+            if (map.isWall(s.x.floorDiv(TILE), s.y.floorDiv(TILE)) || (g >= 0 && !gateOpen[g])) break
+            if (d >= TILE && canStand(s.x, s.y)) land = s
         }
-        if (land < TILE) return false
-        b.fromX = b.x
-        b.fromY = b.y
-        b.leapX = b.x + dx * land / TILE
-        b.leapY = b.y + dy * land / TILE
-        b.leap = LEAP_TICKS
-        tell(Event.Kind.LEAP, b.who, b.x, b.y)
-        return true
+        return land
     }
 
     private fun setGates() {
@@ -346,8 +358,8 @@ class World(val map: GameMap, private val tracks: List<Track>) {
         const val GATES = 4
         const val BRIDGE_TILES = 3
         private const val LEAP_STEP = 128
-        private const val SIGHT_STEP = 256
-        private const val VIEW_STEP = 5
+        private const val SIGHT_STEP = 128
+        private const val VIEW_STEP = 2
         private const val CORNER_HELP = 440
         private const val HELP_STEP = 40
 
