@@ -16,6 +16,7 @@ import org.w3c.dom.HTMLElement
 import org.w3c.dom.ROUND
 import kotlinx.browser.window
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -151,7 +152,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             val x = random.nextDouble() * w
             val y = h * (0.15 + layer * 0.3 + random.nextDouble() * 0.25)
             val s = h * (0.05 + layer * 0.025) * (0.8 + random.nextDouble() * 0.5)
-            val puffs = List(6) { Triple((it - 2.5) * s * 0.85, -random.nextDouble() * s * 0.5, s * (1 - kotlin.math.abs(it - 2.5) * 0.2)) }
+            val puffs = List(6) { Triple((it - 2.5) * s * 0.85, -random.nextDouble() * s * 0.5, s * (1 - abs(it - 2.5) * 0.2)) }
             fill("rgba(120,170,215,.35)") { for ((px, py, r) in puffs) oval(x + px, y + py + s * 0.28, r) }
             fill("rgba(255,255,255,.95)") { for ((px, py, r) in puffs) oval(x + px, y + py, r) }
         }
@@ -368,8 +369,12 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         for (w in f.weights) put(w.x.tiles, w.y.tiles + 0.2) { weight() }
         for (d in f.decoys) put(d.x.tiles, d.y.tiles + 0.2) { at(0.0, 0.0, FIGURE) { decoy(time, d.left / 60.0) } }
         for (b in f.runners) put(b.x.tiles, b.y.tiles + 0.22) {
-            val air = if (b.leap > 0) sin(PI * b.leap / LEAP_TICKS) * 0.8 else 0.0
             val out = b.caughtAt >= 0
+            val air = when {
+                b.leap > 0 -> sin(PI * b.leap / LEAP_TICKS) * 0.8
+                f.asleep && !b.moving -> abs(sin(f.tick * 0.12 + b.who)) * 0.3
+                else -> 0.0
+            }
             if (out) globalAlpha = 0.38
             at(0.0, 0.0, FIGURE) { runner(b.who, b.facing, f.tick * 0.34 + b.who, b.moving, air) }
             globalAlpha = 1.0

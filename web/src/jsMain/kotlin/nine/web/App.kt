@@ -102,6 +102,8 @@ class App {
         val r = reel ?: return
         if (!r.done) {
             r.advance()
+            // A booth's own best run plays without sound, over and over. One that somebody asked to see doesn't.
+            if (showing && (guest != null || perfect)) sound.hear(r.frame)
         } else if (++pause > PAUSE_TICKS) {
             showing = !showing
             perfect = false

@@ -119,3 +119,9 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   #end { flex-direction: column; overflow: auto; }
   .sheet { min-height: 0; width: 88vw; }
 }
+
+/* Nobody scans the phone in their own hand. */
+@media (pointer: coarse) and (max-width: 1000px) {
+  #take { min-height: 0; }
+  #code, #take p { display: none; }
+}

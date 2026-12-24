@@ -57,8 +57,11 @@ class Sound {
 
     /** Plays what belongs to a tick: the band, and whatever just happened. */
     fun hear(f: Frame) {
+        // Before the first click nothing may sound, and what is asked for then would all come at once later.
+        if (context.state != "running") return
         for (b in f.runners) {
-            val on = b.moving && b.caughtAt < 0
+            // With all nine lit the whole band plays to the end.
+            val on = f.asleep || (b.moving && b.caughtAt < 0)
             playing[b.who] = if (on) 1.0 else playing[b.who] * 0.9
         }
         val step = f.tick * STEPS / TURN_TICKS
