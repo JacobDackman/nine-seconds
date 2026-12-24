@@ -33,7 +33,7 @@ class Body(val who: Int, start: Spot) {
     /** Ticks a lookout has had this runner in view. */
     var seen = 0
 
-    /** The tick this runner was caught, or -1. From then on they run as a shadow that touches nothing. */
+    /** The tick this runner was caught, or -1. Their lanterns go out, and they run on as a shadow that touches nothing. */
     var caughtAt = -1
     val caught get() = caughtAt >= 0
 
@@ -64,7 +64,7 @@ class World(val map: GameMap, private val tracks: List<Track>) {
     /** For each light, who took it, or -1. */
     val takenBy = IntArray(LIGHTS) { -1 }
 
-    /** Lights a shadow ran through: they would count if someone kept that runner from being caught. */
+    /** Lights a caught runner lit or ran through: they count if someone keeps that runner from being caught. */
     val missed = BooleanArray(LIGHTS)
     val gateOpen = BooleanArray(GATES)
     val heads = IntArray(map.lookouts.size) { patrol(map.lookouts[it], 0) }
@@ -305,6 +305,11 @@ class World(val map: GameMap, private val tracks: List<Track>) {
             b.seen = if (map.lookouts.indices.any { sees(it, b.x, b.y) }) b.seen + 1 else max(0, b.seen - 1)
             if (b.seen >= CATCH_TICKS) {
                 b.caughtAt = tick
+                for (i in takenBy.indices) if (takenBy[i] == b.who) {
+                    takenAt[i] = -1
+                    takenBy[i] = -1
+                    missed[i] = true
+                }
                 tell(Event.Kind.CAUGHT, b.who, b.x, b.y)
             }
         }

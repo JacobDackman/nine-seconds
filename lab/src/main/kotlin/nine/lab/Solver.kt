@@ -30,8 +30,9 @@ class Outcome(val plan: Plan, val tracks: List<Track>, val world: World) {
 /**
  * Looks for a way to take all nine lights on a map. It thinks in errands (this light, that plate, fog here)
  * and leaves the footwork to [Ways], then keeps what plays out best and changes it a little at a time.
+ * Runners in [idle] never use their power, which shows whether a map needs it.
  */
-class Solver(private val map: GameMap, seed: Int = 1) {
+class Solver(private val map: GameMap, seed: Int = 1, private val idle: Set<Runner> = emptySet()) {
     private val random = Random(seed)
     private val gaps = gapsOf(map)
     private val over = Leaps(map)
@@ -52,7 +53,7 @@ class Solver(private val map: GameMap, seed: Int = 1) {
         val walk = waysFor(bridges, false)
         val fly = waysFor(bridges, true)
         while (!world.done) {
-            for (b in world.bodies) steer(world, b, plan[b.who], at, if (b.who == Runner.BOLT.ordinal) fly else walk, tracks[b.who])
+            for (b in world.bodies) steer(world, b, plan[b.who], at, if (b.who == Runner.BOLT.ordinal && Runner.BOLT !in idle) fly else walk, tracks[b.who])
             world.step()
         }
         return Outcome(plan, tracks, world)
@@ -123,7 +124,8 @@ class Solver(private val map: GameMap, seed: Int = 1) {
     private fun waysFor(bridges: Set<Spot>, leaps: Boolean) = ways.getOrPut(bridges to leaps) { Ways(map, bridges, if (leaps) over else null) }
 
     private fun randomJob(who: Int): Job = when {
-        random.nextInt(3) > 0 -> Job(map.lights.random(random))
+        random.nextInt(3) > 0 || Runner.entries[who] in idle && plates.isEmpty() -> Job(map.lights.random(random))
+        Runner.entries[who] in idle -> Job(plates.random(random), notBefore = random.nextInt(0, TURN_TICKS), reach = 300)
         who == Runner.BRICK.ordinal && plates.isNotEmpty() -> Job(plates.random(random), press = true, reach = TILE - 100)
         who == Runner.SPAN.ordinal && gaps.isNotEmpty() -> gaps.keys.random(random).let { Job(it.from, press = true, face = it.face, reach = 200) }
         who == Runner.MIST.ordinal || who == Runner.JIG.ordinal ->

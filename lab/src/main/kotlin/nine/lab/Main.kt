@@ -4,6 +4,7 @@ import nine.LIGHTS
 import nine.MAPS
 import nine.PROOFS
 import nine.Replay
+import nine.Runner
 import nine.World
 import java.io.File
 import java.util.Locale
@@ -11,19 +12,22 @@ import java.util.Locale
 private const val USAGE = """lab people [map ...]      how simulated people score on each rooftop
 lab prove <file> <seconds> [map ...]
                              search perfect runs and write them to a file, with the known ones for the other rooftops
+lab needs <seconds> [map ...]
+                             whose power a rooftop can't be won without, as far as the search can tell
 lab codes                    print QR codes of the lines on standard input"""
 
 fun main(args: Array<String>) {
     when (args.firstOrNull()) {
         "people" -> people(args.drop(1).map { it.toInt() }.ifEmpty { MAPS.indices.toList() })
         "prove" -> prove(File(args[1]), args[2].toInt(), args.drop(3).map { it.toInt() }.ifEmpty { MAPS.indices.toList() })
+        "needs" -> needs(args[1].toInt(), args.drop(2).map { it.toInt() }.ifEmpty { MAPS.indices.toList() })
         "codes" -> printCodes()
         else -> println(USAGE)
     }
 }
 
-/** Every rooftop at once, on all cores. */
-private fun <T> each(maps: List<Int>, work: (Int) -> T): List<T> = maps.parallelStream().map(work).toList()
+/** Everything at once, on all cores. */
+private fun <A, T> each(things: List<A>, work: (A) -> T): List<T> = things.parallelStream().map(work).toList()
 
 private fun people(maps: List<Int>) = each(maps) { m ->
     MAPS[m].name + listOf(2 to 100, 6 to 40).joinToString("") { (ideas, games) ->
@@ -34,6 +38,13 @@ private fun people(maps: List<Int>) = each(maps) { m ->
         "\n  %2d ideas a turn: %s   mean %.1f, %.1f caught".format(Locale.ROOT, ideas, spread, scores.average(), worlds.map { w -> w.bodies.count { it.caught } }.average())
     }
 }.forEach(::println)
+
+private fun needs(seconds: Int, maps: List<Int>) {
+    val found = each(maps.flatMap { m -> (Runner.entries + null).map { m to it } }) { (m, r) ->
+        Triple(m, r, Solver(MAPS[m], idle = setOfNotNull(r)).solve(seconds * 1000L, first = true).lights)
+    }
+    for (m in maps) println("%-16s ".format(MAPS[m].name) + found.filter { it.first == m }.joinToString("  ") { (_, r, n) -> "${r?.label ?: "all"} ${if (n == LIGHTS) "-" else "$n"}" })
+}
 
 private fun prove(file: File, seconds: Int, maps: List<Int>) {
     val runs = PROOFS.toMutableList()
