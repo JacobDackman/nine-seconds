@@ -33,6 +33,9 @@ class Reel(val map: GameMap, val tracks: List<Track>) {
         return if (last.asleep) frames[(last.takenAt.max() + 12).coerceAtMost(frames.lastIndex)] else last
     }
 
+    /** Whether being caught put out lanterns of a runner. */
+    fun cost(who: Int) = last.runners[who].caughtAt.let { it > 0 && frames[it].takenBy.any { by -> by == who } }
+
     /** Where the owls caught whom. */
     fun catches() = last.runners.filter { it.caughtAt >= 0 }.map { b -> frames[b.caughtAt].runners[b.who] }
 

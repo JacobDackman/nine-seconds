@@ -15,3 +15,10 @@ kotlin {
         }
     }
 }
+
+/** The page as it goes on the web: the program, the drawings and the fonts in one folder. */
+tasks.register<Sync>("site") {
+    from(tasks.named("jsProductionExecutableCompileSync")) { include("*.mjs") }
+    from("src/jsMain/resources")
+    into(layout.buildDirectory.dir("site"))
+}

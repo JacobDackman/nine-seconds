@@ -43,7 +43,7 @@ fun photo(run: Entry, stage: Stage, code: HTMLCanvasElement?): HTMLCanvasElement
         fillText(boast(run), middle, 312.0)
 
         val tile = (WIDE - 70.0) / map.width
-        stage.exposure(this, (WIDE - map.width * tile) / 2, 345.0, tile, frame, reel.trails())
+        stage.exposure(this, (WIDE - map.width * tile) / 2, 374.0, tile, frame, reel.trails())
 
         // Who lit how many.
         val bottom = 1165.0
@@ -81,9 +81,13 @@ private fun boast(run: Entry): String {
         if (saved.isNotEmpty()) return "${who.label} saved ${saved.joinToString(" and ") { Runner.entries[it.who].label }} from the owl"
     }
     val end = after.last()
-    if (run.lights == 0) return "Nine lanterns, five runners, nine seconds"
-    val last = Runner.entries[end.takenBy[end.takenAt.indexOf(end.lastLight)]].label
-    return if (run.lights == LIGHTS) "$last lit the ninth with ${seconds(run.left)} s left" else "Nine lanterns, five runners, nine seconds"
+    val last = Runner.entries.getOrNull(end.takenBy[end.takenAt.indexOf(end.lastLight)])?.label
+    val caught = end.bodies.filter { it.caught }.map { Runner.entries[it.who].label }
+    return when {
+        run.lights == LIGHTS -> "$last lit the ninth with ${seconds(run.left)} s left"
+        caught.isNotEmpty() -> "The owl got ${caught.joinToString(" and ")}"
+        else -> "Five runs, one after another, all in the same nine seconds"
+    }
 }
 
 private fun Pen.title(text: String, x: Double, y: Double, size: Int, color: String, edge: Double) {

@@ -22,8 +22,8 @@ import kotlin.math.ceil
 private val POWERS = mapOf(
     Runner.BRICK to "Leaves a brick on a plate, so its gate stays open.",
     Runner.SPAN to "Lays a bridge over a gap, for everyone.",
-    Runner.BOLT to "Leaps over gaps.",
-    Runner.MIST to "Makes fog. For 4 seconds, it blinds owls.",
+    Runner.BOLT to "Leaps ahead, over gaps too.",
+    Runner.MIST to "Leaves fog. For 4 seconds, owls can’t see into it.",
     Runner.JIG to "Leaves a dummy. For 4 seconds, owls stare at it.",
 )
 
@@ -181,6 +181,7 @@ class Screen(private val app: App) {
                 game.news.lost.isNotEmpty() -> "But this time an owl saw ${names(game.news.lost)}."
                 game.news.again.isNotEmpty() -> "${names(game.news.again)} got a little further. Then an owl saw them after all."
                 game.news.saved.isNotEmpty() -> "You saved ${names(game.news.saved)} from the owl!"
+                game.news.idle -> "$me did nothing up there. Take the turn again?".takeIf { game.mayRedo } ?: "$me will do that again beside you."
                 game.lastWord -> "Redo this last turn, or watch all five at once."
                 next == null -> "Everybody watch."
                 else -> "$me will do all of that again beside you."
@@ -300,7 +301,7 @@ class Screen(private val app: App) {
                 in 4..6 -> "Good crew."
                 else -> "The owls had a nice day."
             })
-            say("crew", e.crew)
+            say("crew", "Crew: ${e.crew}")
             val rank = app.board.best(e.replay.map).indexOfFirst { it.code == e.code } + 1
             val caught = app.frame.runners.filter { it.caughtAt >= 0 }.map { Runner.entries[it.who].label }
             val goal = app.target

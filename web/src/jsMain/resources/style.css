@@ -61,7 +61,7 @@ ol { list-style: none; padding: 0; display: flex; }
 #call-next { font-size: calc(var(--u) * 5); }
 #call-news { font-size: calc(var(--u) * 2.4); font-weight: 800; }
 #call-pass:empty { display: none; }
-#redo { --held: 0%; position: fixed; left: 50%; bottom: calc(var(--u) * 7); translate: -50% 0; white-space: nowrap; display: flex; align-items: center; gap: calc(var(--u) * .8); font-size: calc(var(--u) * 2); background: linear-gradient(90deg, var(--glow) var(--held), #fff var(--held)); box-shadow: 0 calc(var(--u) * .4) 0 var(--ink); }
+#redo { --held: 0%; position: fixed; left: 50%; bottom: calc(var(--u) * 7.8); translate: -50% 0; white-space: nowrap; display: flex; align-items: center; gap: calc(var(--u) * .8); font-size: calc(var(--u) * 2); background: linear-gradient(90deg, var(--glow) var(--held), #fff var(--held)); box-shadow: 0 calc(var(--u) * .4) 0 var(--ink); }
 #redo svg { width: 1.3em; height: 1.3em; fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 #redo-key { font: 400 .9em/1 "Lilita One"; padding: .25em .5em .3em; background: var(--glow); border: calc(var(--u) * .2) solid var(--ink); border-bottom-width: calc(var(--u) * .4); border-radius: calc(var(--u) * .6); }
 #hint.nudge { animation: nudge .25s 2; }
@@ -202,7 +202,7 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   #team { justify-content: flex-start; }
   #card { margin-top: 5vw; max-width: 94vw; height: auto; min-height: 13vw; padding-block: 1.5vw; }
   #hint { position: absolute; bottom: 30vh; left: 50%; translate: -50% 0; font-size: 4vw; }
-  #act { right: 14vw; bottom: 12vh; width: 26vw; height: 26vw; }
+  #act { right: 22vw; bottom: 13vh; width: 26vw; height: 26vw; }
   #redo, [data-phase=ready] #redo { bottom: 3vh; left: 41vw; justify-content: center; padding: 2vw 4vw; font-size: 4vw; }
   [data-phase=show]#game { grid-template-rows: auto 1fr 0; }
   #watch { flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 14vh; gap: 6vw; }
@@ -222,6 +222,7 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   #start p { font-size: 3.8vw; }
   #aside { width: 86vw; align-self: start; }
   #rooftops { margin-right: 0; order: -1; }
+  #board li:nth-child(n+3) { display: none; }
   nav span { width: 38vw; font-size: 4.4vw; }
   #end { flex-direction: column; overflow: auto; }
   #end { justify-content: flex-start; padding: 4vw 0 20vw; }

@@ -19,7 +19,7 @@ const val SPEED = 78
 const val RADIUS = 310
 
 /** How close a runner must be to light a lantern. */
-const val REACH = 900
+const val REACH = 1040
 
 /** Lanterns each runner can light. Five times two is ten, so nine takes the whole team. */
 const val MATCHES = 2

@@ -55,14 +55,13 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
     var news = News()
         private set
 
-    /** Each crew may take one turn again. */
-    var redos = if (mapNumber == null) 0 else 1
-        private set
+    /** Every runner may take their turn again once. */
+    private val redone = mutableSetOf<Int>()
     private var held = 0
 
     /** On a gamepad: how far the button has been held down for a redo, from 0 to 1. */
     val redoing get() = held.toDouble() / HOLD_TICKS
-    val mayRedo get() = redos > 0 && !news.all && (phase == Phase.REWIND || (phase == Phase.READY && me > 0))
+    val mayRedo get() = !warmUp && !news.all && (if (phase == Phase.REWIND) me else if (phase == Phase.READY) me - 1 else -1).let { it >= 0 && it !in redone }
 
     /** All five have run and one turn may still be taken again: time to think. */
     val lastWord get() = phase == Phase.REWIND && !warmUp && me == Runner.entries.lastIndex && mayRedo
@@ -76,6 +75,9 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
 
     private var still = 0
     private var ran = false
+
+    /** Somebody has seen enough of the rewind. */
+    private var hasty = false
 
     /** The tick that lights the ninth lantern in the replay, or -1 if none does. */
     private var peak = -1
@@ -124,8 +126,9 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
                 // Slow at both ends, fast in between.
                 val t = minOf(1.0, since.toDouble() / REWIND_TICKS)
                 if (!over) reel.windTo((length * (1 - t * t * (3 - 2 * t))).toInt())
-                val read = if (lastWord) LAST_WORD_TICKS else if (news.out) READ_TICKS + MORE_TICKS else READ_TICKS
-                if ((since >= read || (eager && since > REWIND_TICKS)) && held == 0) next()
+                val read = if (lastWord) LAST_WORD_TICKS else if (news.out) READ_TICKS + MORE_TICKS else if (me > 1 && !news.any) SHORT_TICKS else READ_TICKS
+                if (eager && since > REWIND_TICKS / 3) hasty = true
+                if ((since >= read || (hasty && since > REWIND_TICKS)) && held == 0) next()
             }
             Phase.SHOW -> if (reel.done) {
                 if (++lingered > LINGER) enter(Phase.END)
@@ -150,7 +153,7 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
         length = frame.tick
         trails = reel.trails()
         catches = reel.catches()
-        news = News(before, frame)
+        news = News(before, frame, reel.cost(me))
         enter(Phase.REWIND)
         if (!over) sound.rewind()
     }
@@ -163,7 +166,7 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
 
     /** No more redo: on to the replay. */
     fun go() {
-        if (lastWord && since > REWIND_TICKS) next()
+        if (lastWord) hasty = true
     }
 
     /** Straight to the score. */
@@ -196,8 +199,8 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
     /** Forgets the last turn that was run and lets the same runner have it again. */
     fun redo() {
         if (!mayRedo) return
-        redos--
         if (phase == Phase.READY) me--
+        redone += me
         reel = Reel(reel.map, reel.tracks.take(me) + Track())
         // What the turns before that one came to can be worked out again.
         val rest = if (me == 0) null else Reel(reel.map, reel.tracks.take(me)).also { while (!it.done) it.advance() }
@@ -212,6 +215,7 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
         phase = p
         since = 0
         held = 0
+        hasty = false
     }
 
     private companion object {
@@ -219,6 +223,7 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
 
         /** Long enough to read what comes next. */
         const val READ_TICKS = 5 * TICKS_PER_SECOND / 2
+        const val SHORT_TICKS = 7 * TICKS_PER_SECOND / 4
         const val LAST_WORD_TICKS = 8 * TICKS_PER_SECOND
         const val NUDGE_TICKS = 30
         const val MORE_TICKS = 3 * TICKS_PER_SECOND / 2
@@ -240,7 +245,7 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
 }
 
 /** What a turn changed for the runners before it: whom it saved from the owls, and whom it gave away. */
-class News(private val before: Frame? = null, private val now: Frame? = null) {
+class News(private val before: Frame? = null, private val now: Frame? = null, val cost: Boolean = false) {
     private fun changed(caught: Boolean) = if (before == null || now == null) emptyList() else before.runners.filter { b ->
         (b.caughtAt >= 0) != caught && (now.runners[b.who].caughtAt >= 0) == caught
     }.map { Runner.entries[it.who].label }
@@ -248,8 +253,8 @@ class News(private val before: Frame? = null, private val now: Frame? = null) {
     /** Whoever just ran was caught. */
     val out = now != null && now.runners.last().caughtAt >= 0
 
-    /** That cost lanterns. */
-    val cost = out && now!!.runners.last().matches < MATCHES
+    /** Whoever just ran lit nothing and used nothing. */
+    val idle = now != null && now.runners.last().let { it.matches == MATCHES && it.usesLeft == Runner.entries[it.who].uses }
     val saved = changed(caught = false)
     val lost = changed(caught = true)
 
@@ -257,5 +262,6 @@ class News(private val before: Frame? = null, private val now: Frame? = null) {
     val again = if (before == null || now == null) emptyList() else before.runners.filter { b ->
         b.caughtAt >= 0 && now.runners[b.who].caughtAt > b.caughtAt + SAVED_AFTER
     }.map { Runner.entries[it.who].label }
+    val any = out || idle || saved.isNotEmpty() || lost.isNotEmpty() || again.isNotEmpty()
     val all = now?.takenAt?.count { it >= 0 } == LIGHTS
 }
