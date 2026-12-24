@@ -88,6 +88,7 @@ class App {
         if (booth.versus && place != Place.SIDES) {
             game = null
             place = Place.SIDES
+            pause = 0
             return
         }
         // Whoever just played knows how it works.
@@ -142,8 +143,11 @@ class App {
                 if (input.pressed) play() else if (turn != 0 && booth.map == null) pick(map + turn) else backdropTick()
             }
             Place.SIDES -> {
-                if (steer() != 0) side = 3 - side
-                if (input.pressed) play()
+                if (steer() != 0) {
+                    side = 3 - side
+                    pause = 0
+                }
+                if (input.pressed) play() else if (++pause > SIDES_SECONDS * TICKS_PER_SECOND) home(fresh = true)
             }
             Place.GAME -> repeat(if (game!!.hurry) HURRY else 1) { gameTick() }
             Place.END -> {
@@ -222,6 +226,7 @@ class App {
     private companion object {
         const val IDLE_SECONDS = 45
         const val END_SECONDS = 60
+        const val SIDES_SECONDS = 30
         const val KEEP_SECONDS = 180
         const val PAUSE_TICKS = 3 * TICKS_PER_SECOND / 4
 

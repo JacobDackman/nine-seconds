@@ -27,6 +27,9 @@ private val POWERS = mapOf(
     Runner.JIG to "Leaves a dancing dummy. Owls can’t look away.",
 )
 
+/** Holding the logo this long opens the staff panel, where there is no keyboard. */
+private const val LONG_PRESS = 1200
+
 /** How many runs the title lists. */
 private const val BOARD_ROWS = 5
 
@@ -53,7 +56,12 @@ class Screen(private val app: App) {
     init {
         click("play") { app.play() }
         click("again") { app.play() }
-        click("home") { app.home() }
+        click("home") { leave() }
+        // The picture itself starts the game too, so a tap anywhere on a scanned link works.
+        find("watch").onclick = { app.play() }
+        var held = 0
+        find("logo").addEventListener("pointerdown", { held = window.setTimeout({ staff.open() }, LONG_PRESS) })
+        for (end in listOf("pointerup", "pointerleave", "pointercancel")) find("logo").addEventListener(end, { window.clearTimeout(held) })
         click("skip") { app.begin() }
         click("rename") { app.rename() }
         click("perfect") { app.showPerfect() }
@@ -69,11 +77,24 @@ class Screen(private val app: App) {
             e as KeyboardEvent
             if (e.target is HTMLInputElement) return@addEventListener
             when (e.code) {
-                "Escape" -> if (app.halted) staff.close() else app.home()
+                "Escape" -> if (app.halted) staff.close() else leave()
                 "KeyM" -> app.sound.muted = !app.sound.muted
                 "F2" -> if (app.halted) staff.close() else staff.open()
             }
         })
+    }
+
+    /** Leaves for the title. In the middle of a game it takes a second press, for nobody wants to lose a run by a slip. */
+    private fun leave() {
+        val b = find("home")
+        val busy = app.place == App.Place.GAME && app.game?.warmUp == false && (app.game?.me != 0 || app.game?.phase != Game.Phase.READY)
+        if (busy && !b.classList.contains("sure")) {
+            b.classList.add("sure")
+            window.setTimeout({ b.classList.remove("sure") }, 3000)
+        } else {
+            b.classList.remove("sure")
+            app.home()
+        }
     }
 
     fun show(time: Double) {
@@ -219,10 +240,11 @@ class Screen(private val app: App) {
         say("banner-crew", if (app.perfect) "A perfect run" else run.crew)
         say("banner-score", "${run.lights} of $LIGHTS")
         say("banner-dare", when {
-            app.perfect -> "Found by our solver. Press a button to play."
+            app.perfect -> "Found by our solver."
             app.guest != null -> "Can your crew beat it?"
-            else -> "Best run here. Press a button to beat it."
+            else -> "Best run here."
         })
+        say("beat", if (app.perfect) "Play" else "Beat it")
     }
 
     private fun end() {

@@ -5,6 +5,7 @@ import nine.FOG_RADIUS
 import nine.GameMap
 import nine.LEAP_TICKS
 import nine.Runner
+import nine.SIGHT
 import nine.Spot
 import nine.TILE
 import org.w3c.dom.CanvasLineCap
@@ -380,6 +381,17 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             strokeStyle = "rgba(214,40,40,.75)"
             lineWidth = 0.045
             stroke()
+            // Stripes, for eyes that don't tell red from green.
+            save()
+            clip()
+            line("rgba(150,20,30,.28)", 0.06) {
+                var d = 1.0
+                while (d < SIGHT.tiles) {
+                    oval(o.x.tiles, o.y.tiles, d)
+                    d += 0.75
+                }
+            }
+            restore()
         }
         for ((i, l) in f.map.lights.withIndex()) if (f.takenAt[i] >= 0) {
             val g = createRadialGradient(l.x.tiles, l.y.tiles, 0.0, l.x.tiles, l.y.tiles, 1.3)
