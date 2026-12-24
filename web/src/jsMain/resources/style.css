@@ -33,6 +33,7 @@ ol { list-style: none; padding: 0; display: flex; }
 #lights { gap: calc(var(--u) * .5); }
 #lights li { width: calc(var(--u) * 2.5); height: calc(var(--u) * 2.5); border: var(--line) solid var(--ink); border-radius: 50%; background: rgb(255 255 255 / .55); }
 #lights li.lit { background: var(--by); box-shadow: inset 0 0 0 calc(var(--u) * .5) var(--glow); animation: pop .35s; }
+@keyframes beckon { to { transform: scale(1.08); } }
 @keyframes pop { 40% { transform: scale(1.5); } }
 
 #team { justify-content: flex-end; gap: calc(var(--u) * .5); }
@@ -45,9 +46,12 @@ ol { list-style: none; padding: 0; display: flex; }
 #card { justify-self: center; align-self: center; display: flex; align-items: center; gap: calc(var(--u) * 1.4); padding: 0 calc(var(--u) * 2.2) 0 calc(var(--u) * .6); height: calc(var(--u) * 5); background: var(--paper); border: var(--line) solid var(--ink); border-radius: calc(var(--u) * 1.6); box-shadow: 0 calc(var(--u) * .5) 0 var(--ink); }
 #portrait { height: calc(var(--u) * 6.6); width: calc(var(--u) * 6.6); margin-top: calc(var(--u) * -2.2); }
 #who { font-size: calc(var(--u) * 2.4); color: var(--me); }
-#uses { display: flex; gap: calc(var(--u) * .5); }
-#uses i { width: calc(var(--u) * 1.5); height: calc(var(--u) * 1.5); border-radius: 50%; border: var(--line) solid var(--ink); background: var(--me); }
-#uses i.spent { background: transparent; }
+#uses { display: flex; align-items: center; gap: calc(var(--u) * .7); white-space: nowrap; font: 400 calc(var(--u) * 2)/1 "Lilita One"; }
+#uses.spent { opacity: .4; }
+#uses-key { font-weight: 400; font-size: calc(var(--u) * 1.7); padding: calc(var(--u) * .5) calc(var(--u) * .9) calc(var(--u) * .6); background: var(--glow); border: calc(var(--u) * .22) solid var(--ink); border-bottom-width: calc(var(--u) * .5); border-radius: calc(var(--u) * .8); }
+#uses-key:empty { display: none; }
+#top > :not(#clock) { transition: opacity .3s; }
+.slow #top > :not(#clock) { opacity: 0; }
 #hint { white-space: nowrap; padding: calc(var(--u) * .7) calc(var(--u) * 1.4); border-radius: calc(var(--u) * 1); background: var(--ink); color: var(--paper); font-weight: 800; }
 #hint:empty { display: none; }
 
@@ -83,7 +87,7 @@ h1 span:last-child { color: var(--paper); }
 #start { grid-area: start; display: flex; align-items: center; gap: calc(var(--u) * 2.4); }
 #start p { font-size: calc(var(--u) * 1.8); font-weight: 800; line-height: 1.25; padding: calc(var(--u) * 1) calc(var(--u) * 1.6); background: var(--paper); border: var(--line) solid var(--ink); border-radius: calc(var(--u) * 1.4); }
 #start #loop { position: fixed; left: 50%; top: calc(var(--u) * 10.6); translate: -50% 0; min-width: 21ch; padding: calc(var(--u) * .7) calc(var(--u) * 1.6); text-align: center; background: var(--ink); color: var(--paper); }
-#aside { grid-area: aside; display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1.8); width: calc(var(--u) * 33); }
+#aside { grid-area: aside; align-self: end; display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1.8); width: calc(var(--u) * 33); }
 #aside .sheet { min-height: 0; width: 100%; padding: calc(var(--u) * 1.8); }
 #board-box { align-items: stretch; }
 #board-box h2 { font-size: calc(var(--u) * 2.8); }
@@ -104,7 +108,8 @@ h1 span:last-child { color: var(--paper); }
 #sides button.on { scale: 1.08; }
 #sides p { min-height: 0; padding: calc(var(--u) * 1) calc(var(--u) * 2); font-weight: 800; }
 nav { display: flex; align-items: center; gap: calc(var(--u) * 1.4); font: 400 calc(var(--u) * 2.6)/1 "Lilita One"; }
-nav span { min-width: 9.5ch; text-align: center; padding: calc(var(--u) * .7) calc(var(--u) * 1); background: var(--paper); border: var(--line) solid var(--ink); border-radius: calc(var(--u) * 1.2); }
+nav span { width: calc(var(--u) * 18.5); white-space: nowrap; font-size: calc(var(--u) * 2.1); text-align: center; padding: calc(var(--u) * .7) calc(var(--u) * 1); background: var(--paper); border: var(--line) solid var(--ink); border-radius: calc(var(--u) * 1.2); }
+#rooftops { margin-right: max(calc(var(--u) * 5), var(--corner, 0px)); }
 nav button { font-size: calc(var(--u) * 2.8); padding: calc(var(--u) * .4) calc(var(--u) * 1.4) calc(var(--u) * .7); background: var(--paper); box-shadow: none; }
 
 #watch { cursor: pointer; align-items: end; justify-content: center; gap: calc(var(--u) * 2); padding-bottom: calc(var(--u) * 1.2); }
@@ -123,7 +128,8 @@ nav button { font-size: calc(var(--u) * 2.8); padding: calc(var(--u) * .4) calc(
 #take > div { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1.6); width: calc(var(--u) * 21); }
 #take button { padding-inline: calc(var(--u) * .9); }
 #end button { white-space: nowrap; }
-#take > div > div { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * .8); }
+#next { width: 100%; font-size: calc(var(--u) * 2.5); padding-inline: calc(var(--u) * .5); }
+#take > div > div { display: flex; flex-direction: column; gap: calc(var(--u) * .8); width: 100%; }
 #photo { width: calc(var(--u) * 29.6); height: calc(var(--u) * 37); border: var(--line) solid var(--ink); border-radius: calc(var(--u) * .8); }
 #code { width: calc(var(--u) * 21); height: calc(var(--u) * 21); image-rendering: pixelated; border-radius: calc(var(--u) * .8); }
 
@@ -149,7 +155,7 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
 /* The warm-up is all picture: no powers, no score to beat. */
 #skip { position: fixed; left: calc(var(--u) * 1); bottom: calc(var(--u) * 1); visibility: hidden; }
 .warm:is([data-phase=ready], [data-phase=play]) #skip { visibility: visible; }
-.warm :is(#uses, #power, #act, #target) { display: none; }
+.first :is(#uses, #power, #act), .warm #target { display: none; }
 .warm #call { top: auto; bottom: calc(var(--u) * 1.5); translate: -50% 0; padding-block: calc(var(--u) * 1.2); }
 .warm #call-next { font-size: calc(var(--u) * 3.6); }
 .warm #card { transform: translateY(calc(var(--u) * -4)); }
@@ -160,9 +166,14 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
 
 /* Fingers need bigger buttons, and something to aim for. */
 @media (pointer: coarse) {
+  :root { --corner: 56px; }
   menu button { width: max(44px, calc(var(--u) * 4)); height: max(44px, calc(var(--u) * 4)); }
   button.plain, nav button { min-height: 44px; min-width: 44px; font-size: max(15px, calc(var(--u) * 1.6)); }
-  #act { position: fixed; right: 16px; bottom: calc(110px + var(--u) * 3); width: 92px; height: 92px; border-radius: 50%; border: 4px solid var(--ink); background: var(--me); opacity: .55; pointer-events: none; }
+  #act { position: fixed; right: 16px; bottom: calc(110px + var(--u) * 3); width: 92px; height: 92px; border-radius: 50%; border: 4px solid var(--ink); background: var(--me); color: #fff; opacity: .6; pointer-events: none; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: 400 20px/1 "Lilita One"; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
+  #act b { font-weight: 400; }
+  #act.on { opacity: 1; box-shadow: 0 0 0 5px var(--glow), 0 0 0 8px var(--ink); animation: beckon .7s infinite alternate; }
+  #uses { display: none !important; }
+  #act { display: flex; }
   :is([data-phase=ready], [data-phase=play]) #act { visibility: visible; }
 }
 
@@ -170,6 +181,8 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
 @media (pointer: coarse) and (max-width: 1000px) {
   #take { min-height: 0; }
   #code, #take p, #aside #last { display: none; }
+  #score { font-size: calc(var(--u) * 8); }
+  #end > .sheet:first-child { gap: calc(var(--u) * 1); padding-block: calc(var(--u) * 1.4); }
 }
 
 /* A phone held upright: the roofs on top, room for two thumbs below. */
@@ -183,11 +196,15 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   #card { margin-top: 5vw; max-width: 94vw; height: auto; min-height: 13vw; padding-block: 1.5vw; }
   #hint { position: absolute; bottom: 30vh; left: 50%; translate: -50% 0; font-size: 4vw; }
   #act { right: 14vw; bottom: 12vh; width: 26vw; height: 26vw; }
-  #redo { bottom: 36vh; width: 88vw; white-space: normal; text-align: center; font-size: 3.4vw !important; }
+  #redo, [data-phase=ready] #redo { bottom: 3vh; left: 41vw; width: 76vw; padding: 2vw; white-space: normal; text-align: center; font-size: 3.4vw !important; }
   #watch { flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 14vh; gap: 6vw; }
   #watch p { font-size: 4.4vw; text-align: center; }
   #beat { font-size: 9vw; }
-  #call { width: 90vw; top: 30%; }
+  #call, .warm #call { width: 88vw; top: calc(env(safe-area-inset-top) + 92vw); bottom: auto; translate: -50% 0; }
+  #call-next { font-size: 8vw; }
+  #call-news { font-size: 4.4vw; }
+  #call-pass { font-size: 3.6vw; }
+  #target { font-size: 3.2vw; }
   [data-phase=title]#game { grid-template-rows: 26vw 60vw 1fr; }
   [data-phase=title]#game #room { margin-right: 0 !important; }
   #title, #title:has(#board-box[hidden]):has(#last[hidden]) { grid-template: "logo" 24vw "." 62vw "start" auto "aside" 1fr / 1fr; gap: 3vw; }
@@ -195,10 +212,14 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   #start #loop { top: 21vw; font-size: 3.4vw; }
   #start { flex-direction: column; gap: 3vw; text-align: center; }
   #start p { font-size: 3.8vw; }
-  #aside { width: 86vw; }
+  #aside { width: 86vw; align-self: start; }
+  #rooftops { margin-right: 0; }
+  nav span { width: 38vw; font-size: 4.4vw; }
   #end { flex-direction: column; overflow: auto; }
   #end { justify-content: flex-start; padding: 4vw 0 20vw; }
-  #end > .sheet, #end > .sheet:first-child { flex: none; min-height: 0; width: 88vw; }
+  #score { font-size: 21vw; }
+  #next { font-size: 6vw; }
+  #end > .sheet, #end > .sheet:first-child { padding-block: 5vw; gap: 3vw; flex: none; min-height: 0; width: 88vw; }
   #take { flex-direction: column; }
   #take > div { width: auto; }
   #photo { width: 80vw; height: 100vw; }

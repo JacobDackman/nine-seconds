@@ -33,6 +33,9 @@ class Reel(val map: GameMap, val tracks: List<Track>) {
         return if (last.asleep) frames[(last.takenAt.max() + 12).coerceAtMost(frames.lastIndex)] else last
     }
 
+    /** Where the owls caught whom. */
+    fun catches() = last.runners.filter { it.caughtAt >= 0 }.map { b -> frames[b.caughtAt].runners[b.who] }
+
     /** Where each runner has been, a point every tenth of a second. */
     fun trails() = world.bodies.indices.map { i -> frames.filterIndexed { t, _ -> t % 6 == 0 }.map { it.runners[i].x to it.runners[i].y } }
 }

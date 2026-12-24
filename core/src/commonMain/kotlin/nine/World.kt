@@ -126,7 +126,9 @@ class World(val map: GameMap, private val tracks: List<Track>) {
         val dy = sine(b.facing) * SPEED / TILE
         val wentX = slide(b, dx, 0)
         val wentY = slide(b, 0, dy)
-        if (!wentX && !wentY) roundCorner(b, dx, dy)
+        // The way they mostly want to go is shut, even if they slip along the wall a little.
+        val stuck = if (abs(dx) > abs(dy)) !wentX else if (abs(dy) > abs(dx)) !wentY else !wentX && !wentY
+        if (stuck) roundCorner(b, dx, dy)
     }
 
     /** Moves along one axis as far as it goes. False if that was nowhere. */
@@ -157,7 +159,8 @@ class World(val map: GameMap, private val tracks: List<Track>) {
         for (off in 1..CORNER_HELP / HELP_STEP) for (side in intArrayOf(-1, 1)) {
             val o = off * HELP_STEP * side
             val (px, py) = if (abs(dx) > abs(dy)) 0 to o else o to 0
-            if (canStand(b.x + px + dx, b.y + py + dy) && canStand(b.x + px, b.y + py)) {
+            val (mx, my) = if (abs(dx) > abs(dy)) dx to 0 else 0 to dy
+            if (canStand(b.x + px + mx, b.y + py + my) && canStand(b.x + px, b.y + py)) {
                 val s = min(abs(o), SPEED) * side
                 if (px != 0) b.x += s else b.y += s
                 return
@@ -185,20 +188,21 @@ class World(val map: GameMap, private val tracks: List<Track>) {
 
     /**
      * Where the button would do something for a runner now: the plate for a brick, the sky a bridge would
-     * cover, the landing of a leap. Empty for fog and dummies, which work anywhere.
+     * cover, the landing of a leap, the lookouts that fog could blind or a dummy would draw.
      */
     fun aim(b: Body): List<Spot> = when {
         b.caught || b.usesLeft == 0 || b.leap > 0 -> emptyList()
         b.who == Runner.BRICK.ordinal -> listOfNotNull(plateNear(b))
         b.who == Runner.SPAN.ordinal -> gapAhead(b)
         b.who == Runner.BOLT.ordinal -> listOfNotNull(landing(b))
-        else -> emptyList()
+        b.who == Runner.MIST.ordinal -> map.lookouts.map { it.at }.filter { near(b.x, b.y, it.x, it.y, SIGHT + FOG_RADIUS) }
+        else -> map.lookouts.map { it.at }.filter { near(b.x, b.y, it.x, it.y, DECOY_RANGE) }
     }
 
     private fun act(b: Body): Boolean {
         val aim = aim(b)
         val runner = Runner.entries[b.who]
-        if (aim.isEmpty() && runner != Runner.MIST && runner != Runner.JIG) return false
+        if (aim.isEmpty() || (asleep && (runner == Runner.MIST || runner == Runner.JIG))) return false
         when (runner) {
             Runner.BRICK -> {
                 weights += aim
@@ -385,7 +389,7 @@ class World(val map: GameMap, private val tracks: List<Track>) {
         private const val LEAP_STEP = 128
         private const val SIGHT_STEP = 128
         private const val VIEW_STEP = 2
-        private const val CORNER_HELP = 440
+        private const val CORNER_HELP = 640
         private const val HELP_STEP = 40
 
         private fun near(ax: Int, ay: Int, bx: Int, by: Int, r: Int): Boolean {

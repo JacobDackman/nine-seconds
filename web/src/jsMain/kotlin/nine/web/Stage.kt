@@ -31,8 +31,6 @@ private const val HEDGE = 0.42
 private const val FIGURE = 1.3
 private const val LANTERN = 1.3
 
-/** Tiles from an owl at which fog or a dummy starts to matter. */
-private const val NEAR_OWL = 8
 
 /** Floor and front of a walkway, then of each house. */
 private val ROOFS = listOf("#e3e6ee" to "#8e97b5", "#f9ecd2" to "#e0795a", "#e4f1e2" to "#3f9a94", "#f7dfd2" to "#d99a3d", "#e9e4f5" to "#8a7cc2", "#dceef3" to "#c96a7c")
@@ -41,7 +39,7 @@ private val ROOFS = listOf("#e3e6ee" to "#8e97b5", "#f9ecd2" to "#e0795a", "#e4f
 private const val NAME_TICKS = 48
 
 /** Why the button did nothing, for each runner. */
-private val NOPES = listOf("No plate here", "No gap here", "No room to land", "", "")
+private val NOPES = listOf("No plate here", "No gap here", "No room to land", "No owl near", "No owl near")
 
 /** Draws a [Frame] on a canvas that fills the window, with the roofs inside [room]. */
 class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement) {
@@ -74,14 +72,21 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         sky = canvas(w / 2 + 1, h / 2 + 1).also { it.pen().clouds(it.width.toDouble(), it.height.toDouble()) }
     }
 
+    /** The button of the runner being played would do something now. */
+    var works = false
+        private set
+
     /**
      * [me] is the runner being played, or -1. [time] in seconds moves what isn't part of the game.
-     * [trails] are the paths of earlier runners. Before a turn starts, [ready] are the lanterns that
-     * earlier runners will light; arrows point at the others.
+     * [game] knows what the turns before came to: before a turn starts, their paths show, arrows point at the
+     * lanterns that are still wanted, and the others carry a tick that stays until they are lit.
      * [key] names the button, to be shown where it would do something. With [names] each lantern calls out who lit it.
      * In slow motion runners are only [part] of the way from the frame [earlier], and the view leans in on lantern [best].
      */
-    fun draw(f: Frame, me: Int, time: Double, trails: List<List<Pair<Int, Int>>>, ready: Set<Int>?, key: String?, names: Boolean = false, earlier: Frame? = null, part: Double = 1.0, best: Int = -1) {
+    fun draw(f: Frame, me: Int, time: Double, game: Game?, key: String?, names: Boolean = false, earlier: Frame? = null, part: Double = 1.0, best: Int = -1) {
+        val ready = game?.phase == Game.Phase.READY
+        val b = f.runners.getOrNull(me)
+        works = b != null && b.caughtAt < 0 && b.usesLeft > 0 && works(f, b)
         fit(f.map)
         lens(f, best.takeIf { earlier != null })
         pen.drawImage(sky, 0.0, 0.0, canvas.width.toDouble(), canvas.height.toDouble())
@@ -89,14 +94,18 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         pen.at(left, top, size) {
             lineCap = CanvasLineCap.ROUND
             lineJoin = CanvasLineJoin.ROUND
-            for ((who, trail) in trails.withIndex()) trail(who, trail)
+            if (ready) for ((who, trail) in game!!.trails.withIndex()) trail(who, trail)
             ground(f, me, time)
             standing(f, time, earlier, part)
             fogs(f, time)
             sparks(f)
             if (names) names(f)
-            if (ready != null) wanted(f, me, time, ready)
-            overhead(f, me, time, key.takeIf { ready == null })
+            if (ready) {
+                wanted(f, me, time, game!!.before)
+                for (c in game.catches) at(c.x.tiles, c.y.tiles - 0.5) { seen() }
+            }
+            if (game != null && (ready || game.phase == Game.Phase.PLAY)) promised(f, game.before)
+            overhead(f, me, time, key.takeIf { !ready })
             if (f.asleep) finale(f, time)
         }
     }
@@ -189,19 +198,14 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
                 fillStyle = INK
                 fillText(why, 0.0, 0.12)
             }
-        } else if (key != null && useful(f, b)) keycap(key, b.x.tiles, b.y.tiles - 1.75, time)
+        } else if (key != null && works && b.usesLeft == Runner.entries[me].uses) keycap(key, b.x.tiles, b.y.tiles - 1.75, time)
         else if (b.caughtAt < 0 && b.seen == 0) for (k in 0 until b.matches) at(b.x.tiles + (k - (b.matches - 1) / 2.0) * 0.34, b.y.tiles - 1.3) { match() }
     }
 
-    /** The first time a runner's button would do something worth doing. */
-    private fun useful(f: Frame, b: Frame.Runner): Boolean {
-        val who = Runner.entries[b.who]
-        if (b.caughtAt >= 0 || b.usesLeft < who.uses) return false
-        return when (who) {
-            Runner.BRICK, Runner.SPAN -> f.aim.isNotEmpty()
-            Runner.BOLT -> f.aim.any { overSky(f, it) }
-            Runner.MIST, Runner.JIG -> !f.asleep && f.map.lookouts.any { hypot((it.at.x - b.x).toDouble(), (it.at.y - b.y).toDouble()) < NEAR_OWL * TILE }
-        }
+    private fun works(f: Frame, b: Frame.Runner) = when (Runner.entries[b.who]) {
+        Runner.BRICK, Runner.SPAN -> f.aim.isNotEmpty()
+        Runner.BOLT -> f.aim.any { overSky(f, it) }
+        Runner.MIST, Runner.JIG -> f.aim.isNotEmpty() && !f.asleep
     }
 
     private fun Pen.keycap(label: String, x: Double, y: Double, time: Double) = at(x, y) {
@@ -216,28 +220,44 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
     }
 
     /** Before a turn starts: arrows bounce over every lantern that is still dark, and around the runner. */
-    private fun Pen.wanted(f: Frame, me: Int, time: Double, sure: Set<Int>) {
+    private fun Pen.wanted(f: Frame, me: Int, time: Double, before: Frame?) {
         val hop = abs(sin(time * 4)) * 0.28
-        for ((i, l) in f.map.lights.withIndex()) if (i !in sure) at(l.x.tiles, l.y.tiles - 1.45 - hop) {
+        for ((i, l) in f.map.lights.withIndex()) if (before == null || before.takenAt[i] < 0) at(l.x.tiles, l.y.tiles - 1.45 - hop) {
             inked(GLOW, 0.06) { corners(-0.13, -0.42, 0.13, -0.42, 0.13, -0.05, 0.34, -0.05, 0.0, 0.34, -0.34, -0.05, -0.13, -0.05) }
         }
-        for (i in sure) {
-            val l = f.map.lights[i]
-            at(l.x.tiles, l.y.tiles - 1.2) {
-                inked("#fff", 0.05) { oval(0.0, 0.0, 0.26) }
-                line("#1f9d57", 0.11) {
-                    moveTo(-0.12, 0.01)
-                    lineTo(-0.03, 0.1)
-                    lineTo(0.13, -0.1)
-                }
+        val b = f.runners.getOrNull(me) ?: return
+        val here = Spot(b.x, b.y)
+        val out = 0.95 + 0.14 * sin(time * 6)
+        for (k in 0..3) {
+            val col = here.col + intArrayOf(1, 0, -1, 0)[k]
+            val row = here.row + intArrayOf(0, 1, 0, -1)[k]
+            if (f.map.isSky(col, row) || f.map.isWall(col, row)) continue
+            at(b.x.tiles, b.y.tiles - 0.2) {
+                rotate(k * PI / 2)
+                inked(PAPER, 0.05) { corners(out, -0.24, out + 0.3, 0.0, out, 0.24) }
             }
         }
-        val b = f.runners.getOrNull(me) ?: return
-        val out = 0.95 + 0.14 * sin(time * 6)
-        for (k in 0..3) at(b.x.tiles, b.y.tiles - 0.2) {
-            rotate(k * PI / 2)
-            inked(PAPER, 0.05) { corners(out, -0.24, out + 0.3, 0.0, out, 0.24) }
+    }
+
+    /** A tick over every lantern that an earlier runner is going to light, in that runner's color. */
+    private fun Pen.promised(f: Frame, before: Frame?) {
+        if (before == null) return
+        for ((i, l) in f.map.lights.withIndex()) if (before.takenAt[i] >= 0 && f.takenAt[i] < 0) at(l.x.tiles, l.y.tiles - 1.2) {
+            inked("#fff", 0.05) { oval(0.0, 0.0, 0.26) }
+            line(TINTS[before.takenBy[i]], 0.11) {
+                moveTo(-0.12, 0.01)
+                lineTo(-0.03, 0.1)
+                lineTo(0.13, -0.1)
+            }
         }
+    }
+
+    private fun Pen.seen() {
+        inked(DANGER, 0.06) { box(-0.62, -0.3, 1.24, 0.56, 0.16) }
+        fillStyle = "#fff"
+        font = "0.42px 'Lilita One'"
+        textAlign = CanvasTextAlign.CENTER
+        fillText("Seen!", 0.0, 0.13)
     }
 
     private fun Pen.match() {
@@ -270,11 +290,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             if (b.caughtAt < 0 || age > 1) continue
             at(b.x.tiles, b.y.tiles - 1.5 - age * 0.5) {
                 globalAlpha = min(1.0, 3 - 3 * age)
-                inked(DANGER, 0.06) { box(-0.62, -0.3, 1.24, 0.56, 0.16) }
-                fillStyle = "#fff"
-                font = "0.42px 'Lilita One'"
-                textAlign = CanvasTextAlign.CENTER
-                fillText("Seen!", 0.0, 0.13)
+                seen()
                 globalAlpha = 1.0
             }
         }

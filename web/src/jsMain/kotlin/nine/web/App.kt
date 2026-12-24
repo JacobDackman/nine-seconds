@@ -2,6 +2,7 @@ package nine.web
 
 import kotlinx.browser.window
 import nine.Crews
+import nine.LIGHTS
 import nine.MAPS
 import nine.PROOFS
 import nine.Replay
@@ -50,6 +51,9 @@ class App {
     var shown = 0
         private set
 
+    /** The name of whoever is playing. They keep it from game to game. */
+    private var crew = 0
+
     /** What the game being played has to beat. */
     var target: Entry? = null
         private set
@@ -95,13 +99,28 @@ class App {
         val knows = place == Place.END
         sound.ready()
         place = Place.GAME
-        if (knows) begin() else game = Game(null, 0, 0, input, sound)
+        if (knows) begin() else {
+            crew = Random.nextInt(Crews.COUNT)
+            game = Game(null, 0, 0, input, sound)
+        }
     }
 
     /** From the warm-up to the rooftop itself. */
     fun begin() {
         target = guest?.takeIf { it.replay.map == map } ?: board.best(map).firstOrNull()
-        game = Game(map, Random.nextInt(Crews.COUNT), if (booth.versus) side else 0, input, sound)
+        game = Game(map, crew, if (booth.versus) side else 0, input, sound)
+    }
+
+    /** All nine are lit here, and there are more rooftops. */
+    val mayGoOn get() = result?.lights == LIGHTS && booth.map == null
+
+    /** On to the next rooftop. */
+    fun goOn() {
+        map = (map + 1) % MAPS.size
+        guest = null
+        sound.ready()
+        place = Place.GAME
+        begin()
     }
 
     /** Back to the title. [fresh] if whoever played has gone, so the next one gets the rooftop of the day. */
@@ -124,7 +143,8 @@ class App {
     fun rename() {
         val r = result ?: return
         board.remove(r)
-        result = board.add(Replay(r.replay.map, Random.nextInt(Crews.COUNT), r.replay.tracks, r.replay.side))
+        crew = Random.nextInt(Crews.COUNT)
+        result = board.add(Replay(r.replay.map, crew, r.replay.tracks, r.replay.side))
     }
 
     fun clear() {
@@ -153,7 +173,7 @@ class App {
             Place.END -> {
                 pause++
                 // The first presses are left over from the game.
-                if (input.pressed && pause > PATIENCE_TICKS) play()
+                if (input.pressed && pause > PATIENCE_TICKS) if (mayGoOn) goOn() else play()
                 else if (pause > END_SECONDS * TICKS_PER_SECOND) home(fresh = true)
             }
         }

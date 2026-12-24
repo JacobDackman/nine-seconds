@@ -171,12 +171,24 @@ fun Pen.owl(facing: Int, alarm: Double, asleep: Boolean, time: Double) {
             bezierCurveTo(-0.38, -0.5, 0.38, -0.5, 0.3, 0.02)
             closePath()
         }
-        for (i in -1..1) line("#d9c8f0", 0.03) { arc(i * 0.14, -0.1, 0.05, 0.2, PI - 0.2) }
+        fill("#cdbcec") { oval(0.0, -0.08, 0.17, 0.2) }
+        for (i in -1..1) line(body, 0.03) { arc(i * 0.09, -0.12 + abs(i) * 0.02, 0.04, 0.2, PI - 0.2) }
+        line(body, 0.03) { arc(0.0, -0.02, 0.04, 0.2, PI - 0.2) }
+        for (s in doubleArrayOf(-1.0, 1.0)) {
+            // Folded wings and claws.
+            inked("#46386a", THIN) {
+                moveTo(s * 0.2, -0.3)
+                quadraticCurveTo(s * 0.46, -0.22, s * 0.31, 0.06)
+                quadraticCurveTo(s * 0.17, -0.06, s * 0.2, -0.3)
+            }
+            for (k in 0..2) fill("#ffb02e") { oval(s * 0.12 + (k - 1) * 0.045, 0.03, 0.026, 0.04) }
+        }
         at(side * 0.05, -0.46 + deep * 0.03 - alarm * 0.05 * abs(sin(time * 30))) {
-            for (s in doubleArrayOf(-1.0, 1.0)) inked(body, THIN) { corners(s * 0.12, -0.22, s * 0.37, -0.42, s * 0.34, -0.08) }
-            inked(body, THIN) { oval(0.0, 0.0, 0.36, 0.28) }
+            for (s in doubleArrayOf(-1.0, 1.0)) inked(body, THIN) { corners(s * 0.1, -0.25, s * 0.45, -0.34, s * 0.34, -0.12) }
+            inked(body, THIN) { oval(0.0, 0.0, 0.36, 0.3) }
             if (deep > -0.75 || asleep) {
-                val look = side * 0.13
+                val look = side * 0.09
+                for (s in doubleArrayOf(-1.0, 1.0)) fill("#cdbcec") { oval(look + s * 0.135, 0.02, 0.185, 0.2) }
                 for (s in doubleArrayOf(-1.0, 1.0)) {
                     val x = look + s * 0.14
                     inked(if (asleep) "#8d7bb5" else if (alarm > 0) "#ffd9d2" else PAPER, THIN) { oval(x, -0.01, 0.135) }
@@ -187,7 +199,7 @@ fun Pen.owl(facing: Int, alarm: Double, asleep: Boolean, time: Double) {
                     fill(DANGER) { oval(x + side * 0.05, -0.01 + deep * 0.05, 0.085) }
                     fill(INK) { oval(x + side * 0.07, -0.01 + deep * 0.07, 0.042) }
                 }
-                inked("#ffb02e", THIN * 0.8) { corners(look - 0.05, 0.08, look + 0.05, 0.08, look, 0.18) }
+                inked("#ffb02e", THIN * 0.8) { corners(look - 0.065, 0.06, look + 0.065, 0.06, look, 0.23) }
             }
         }
     }
