@@ -292,6 +292,8 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
 
     /** Which plate opens which gate. */
     private fun Pen.pairs(m: GameMap) {
+        // Labels go below, but not on the last row, where the card would cover them.
+        val low = m.height - 1.0
         for (k in 0 until World.GATES) {
             fun all(at: (Int, Int) -> Int) = (0 until m.height).flatMap { r -> (0 until m.width).filter { c -> at(c, r) == k }.map { c -> c + 0.5 to r + 0.5 } }
             val plate = all(m::plateAt).firstOrNull() ?: continue
@@ -300,8 +302,8 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             setLineDash(arrayOf(0.3, 0.2))
             for ((color, width) in listOf("#fff" to 0.16, PAIRS[k] to 0.08)) line(color, width) { seg(plate.first, plate.second, to.first, to.second) }
             setLineDash(arrayOf())
-            pill(plate.first, plate.second + 0.85, "plate", PAPER, INK)
-            pill(to.first, to.second + 0.95, "gate", PAPER, INK)
+            pill(plate.first, plate.second + if (plate.second > low) -0.95 else 0.85, "plate", PAPER, INK)
+            pill(to.first, to.second + if (to.second > low) -1.05 else 0.95, "gate", PAPER, INK)
         }
     }
 

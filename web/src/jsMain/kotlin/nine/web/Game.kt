@@ -61,8 +61,13 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
     var nudge = 0
         private set
 
+    /** The turn of the warm-up just played left a lantern dark, so the same runner has another go. */
+    var again = false
+        private set
+    private var goes = 0
+
     /** The warm-up is done: its last turn stays as it ended, for a moment. */
-    val over get() = warmUp && me == reel.map.starts.lastIndex && (phase == Phase.REWIND || phase == Phase.END)
+    val over get() = warmUp && !again && me == reel.map.starts.lastIndex && (phase == Phase.REWIND || phase == Phase.END)
 
     private var still = 0
     private var ran = false
@@ -145,6 +150,7 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
         trails = reel.trails()
         catches = reel.catches()
         news = News(before, frame, reel.cost(me))
+        again = warmUp && ++goes < MOST_GOES && frame.takenAt.count { it >= 0 } < MATCHES * (me + 1)
         enter(Phase.REWIND)
         if (!over) sound.rewind()
     }
@@ -168,6 +174,14 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
     }
 
     private fun next() {
+        if (again) {
+            again = false
+            reel = Reel(reel.map, reel.tracks.take(me) + Track())
+            trails = trails.take(me)
+            sound.ready()
+            return enter(Phase.READY)
+        }
+        goes = 0
         before = reel.last
         if (me < reel.map.starts.lastIndex) {
             me++
@@ -222,6 +236,9 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
         /** Ticks that time stays slow after somebody was caught. */
         const val CAUGHT_TICKS = 45
         const val LINGER = TICKS_PER_SECOND
+
+        /** After this many goes at a turn of the warm-up it moves on anyway. */
+        const val MOST_GOES = 3
         const val WARM_LINGER = TICKS_PER_SECOND / 2
         const val HOLD_TICKS = 3 * TICKS_PER_SECOND / 4
         /** How many times slower the replay gets, and for which ticks around the ninth lantern. */

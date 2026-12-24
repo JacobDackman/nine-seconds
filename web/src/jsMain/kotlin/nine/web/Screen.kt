@@ -161,10 +161,11 @@ class Screen(private val app: App) {
         val on = game.phase == Game.Phase.REWIND
         find("call").hidden = !on
         if (on) {
-            val next = if (game.warmUp && !game.over) Runner.SPAN else Runner.entries.getOrNull(game.me + 1).takeIf { !game.over }
+            val next = if (game.again) Runner.entries[game.me] else if (game.warmUp && !game.over) Runner.SPAN else Runner.entries.getOrNull(game.me + 1).takeIf { !game.over }
             val me = Runner.entries[game.me].label
             val lit = app.frame.map.lights.indices.count { game.after.takenAt[it] >= 0 }
             say("call-next", when {
+                game.again -> "Once more!"
                 game.over -> "You were both of them!"
                 game.warmUp -> "Back in time!"
                 game.news.out -> "An owl saw $me!"
@@ -173,6 +174,8 @@ class Screen(private val app: App) {
                 else -> "Next: ${next.label}"
             })
             say("call-news", when {
+                game.again && game.me == 0 -> "$me has two matches, so light both lanterns."
+                game.again -> (if (lit == app.frame.map.lights.size - 1) "One lantern is" else "Two lanterns are") + " still dark across the gap."
                 game.over -> "Now five runners, nine lanterns, nine seconds."
                 game.warmUp -> "$me does it all again. Now you are ${next!!.label}."
                 game.news.cost -> "$me’s lanterns went out. Stay out of the light, even when you are done."
@@ -487,11 +490,14 @@ private class Staff(private val app: App, private val find: (String) -> HTMLElem
     private val clear = find("staff-clear")
 
     init {
-        roof.innerHTML = "<option value=\"\">A new one every day</option>" + MAPS.withIndex().joinToString("") { (i, m) -> "<option value=\"$i\">${m.name}</option>" }
+        roof.innerHTML = "<option value=\"\">Start on ${MAPS[0].name}</option><option value=\"$DAILY\">Another one every day</option>" +
+            MAPS.withIndex().joinToString("") { (i, m) -> "<option value=\"$i\">Only ${m.name}</option>" }
         find("staff-save").onclick = { save() }
         find("staff-close").onclick = { close() }
         clear.onclick = {
             if (clear.classList.contains("sure")) {
+                // Whoever pressed this by mistake still has every run in the table.
+                save()
                 app.clear()
                 ask(false)
             } else ask(true)
@@ -499,8 +505,9 @@ private class Staff(private val app: App, private val find: (String) -> HTMLElem
     }
 
     fun open() {
+        if (!app.mayHalt) return
         app.halted = true
-        roof.value = app.booth.map?.toString().orEmpty()
+        roof.value = app.booth.map?.toString() ?: if (app.booth.daily) DAILY else ""
         event.value = app.booth.event
         for ((i, s) in sides.withIndex()) s.value = app.booth.sides[i]
         ask(false)
@@ -510,6 +517,7 @@ private class Staff(private val app: App, private val find: (String) -> HTMLElem
 
     fun close() {
         app.booth.map = roof.value.toIntOrNull()
+        app.booth.daily = roof.value == DAILY
         app.booth.event = event.value
         app.booth.sides = sides.map { it.value }
         find("staff").hidden = true
@@ -519,7 +527,11 @@ private class Staff(private val app: App, private val find: (String) -> HTMLElem
 
     private fun ask(sure: Boolean) {
         clear.classList.toggle("sure", sure)
-        clear.textContent = if (sure) "Yes, forget ${app.board.size} runs for good" else "Empty the board"
+        clear.textContent = if (sure) "Yes, save the table and forget ${app.board.size} runs" else "Empty the board"
+    }
+
+    private companion object {
+        const val DAILY = "day"
     }
 }
 

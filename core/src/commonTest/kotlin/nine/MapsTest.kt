@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class MapsTest {
     @Test
@@ -13,6 +14,18 @@ class MapsTest {
             val proof = assertNotNull(Replay.decode(code))
             assertEquals(i, proof.map)
             assertEquals(LIGHTS, World.play(MAPS[i], proof.tracks).lightsTaken, MAPS[i].name)
+        }
+    }
+
+    @Test
+    fun theLastRooftopTakesAllFivePowers() {
+        // The winning run falls apart as soon as any one of the five leaves their button alone.
+        val proof = assertNotNull(Replay.decode(PROOFS.last()))
+        for (r in Runner.entries) {
+            val without = proof.tracks.mapIndexed { i, t ->
+                if (i != r.ordinal) t else Track().apply { for (tick in 0 until TURN_TICKS) add(t.way(tick), false) }
+            }
+            assertTrue(World.play(MAPS.last(), without).lightsTaken < LIGHTS, r.label)
         }
     }
 

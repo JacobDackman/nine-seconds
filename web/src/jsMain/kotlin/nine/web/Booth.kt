@@ -4,11 +4,18 @@ import nine.MAPS
 
 /** What the staff of a booth can set. Kept in the browser. */
 class Booth {
-    /** The rooftop pinned for the event, or null for one a day. */
+    /** The rooftop pinned for the event, or null while crews may choose. */
     var map: Int?
         get() = Store[MAP]?.toIntOrNull()?.takeIf { it in MAPS.indices }
         set(value) {
             Store[MAP] = value?.toString()
+        }
+
+    /** Every day begins on another rooftop. Otherwise every new crew begins on the gentlest. */
+    var daily: Boolean
+        get() = Store[DAILY] != null
+        set(value) {
+            Store[DAILY] = if (value) "on" else null
         }
 
     /** Shown over the board. */
@@ -26,6 +33,7 @@ class Booth {
 
     private companion object {
         const val MAP = "nine.map"
+        const val DAILY = "nine.daily"
         const val EVENT = "nine.event"
         const val SIDE = "nine.side"
     }

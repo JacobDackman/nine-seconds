@@ -2,7 +2,7 @@ package nine
 
 /**
  * A finished run, small enough for a QR code. Only what the players pressed is kept; the lanterns, the owls
- * and the score all come back by playing it again, so a score can't be made up. [side] is the team at an event
+ * and the score all come back by playing it again, so a score can't be typed in. [side] is the team at an event
  * the crew played for, 1 or 2, or 0 for none.
  */
 class Replay(val map: Int, val crew: Int, val tracks: List<Track>, val side: Int = 0) {

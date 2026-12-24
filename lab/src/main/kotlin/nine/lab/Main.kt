@@ -16,7 +16,7 @@ lab prove <file> <seconds> [map ...]
 lab needs <seconds> [map ...]
                              whose power a rooftop can't be won without, as far as the search can tell
 lab try <seconds> [file ...]
-                             the same for rooftops still being drawn, one text file each
+                             whether a drawing of a rooftop, one text file each, can be won, and without whom
 lab codes                    print QR codes of the lines on standard input"""
 
 fun main(args: Array<String>) {
@@ -24,11 +24,7 @@ fun main(args: Array<String>) {
         "people" -> people(args.drop(1).map { it.toInt() }.ifEmpty { MAPS.indices.toList() })
         "prove" -> prove(File(args[1]), args[2].toInt(), args.drop(3).map { it.toInt() }.ifEmpty { MAPS.indices.toList() })
         "needs" -> needs(args[1].toInt(), args.drop(2).map { it.toInt() }.ifEmpty { MAPS.indices.toList() })
-        "try" -> args.drop(2).map { f -> drawn(File(f)) }.let { all ->
-            each(all.flatMap { m -> WITHOUT.map { m to it } }) { (m, r) ->
-                Triple(m, r, Solver(m, idle = r).solve(args[1].toInt() * 1000L, first = true).lights)
-            }.groupBy { it.first.name }.forEach { (name, found) -> println("%-16s ".format(name) + told(found)) }
-        }
+        "try" -> attempt(args[1].toInt() * 1000L, args.drop(2).map { drawn(File(it)) })
         "codes" -> printCodes()
         else -> println(USAGE)
     }
@@ -46,6 +42,23 @@ private val WITHOUT = Runner.entries.map { setOf(it) } + listOf(setOf(Runner.MIS
 
 /** Everything at once, on all cores. */
 private fun <A, T> each(things: List<A>, work: (A) -> T): List<T> = things.parallelStream().map(work).toList()
+
+/** Looks for all nine with everybody's power first, from [STARTS] places, and only then without each of them. */
+private fun attempt(millis: Long, maps: List<GameMap>) {
+    val whole = each(maps.flatMap { m -> List(STARTS) { m to it } }) { (m, seed) ->
+        val solver = Solver(m, seed)
+        m to solver.solve(millis, first = true).also { System.err.println("${m.name}: ${it.lights} after ${solver.played} runs") }
+    }.groupBy({ it.first }, { it.second })
+    for ((m, found) in whole) {
+        val best = found.maxBy { it.lights }
+        if (best.lights < LIGHTS) println("${m.name}: ${best.lights}, dark: " + m.lights.filterIndexed { i, _ -> best.world.takenAt[i] < 0 }.joinToString { "column ${it.col} row ${it.row}" })
+    }
+    each(maps.filter { m -> whole.getValue(m).any { it.lights == LIGHTS } }.flatMap { m -> WITHOUT.filter { it.isNotEmpty() }.map { m to it } }) { (m, r) ->
+        Triple(m, r, Solver(m, idle = r).solve(millis, first = true).lights)
+    }.groupBy { it.first.name }.forEach { (name, found) -> println("%-16s ".format(name) + told(found)) }
+}
+
+private const val STARTS = 4
 
 private fun people(maps: List<Int>) = each(maps) { m ->
     MAPS[m].name + listOf(2 to 100, 6 to 40).joinToString("") { (ideas, games) ->

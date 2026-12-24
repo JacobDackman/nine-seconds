@@ -114,7 +114,7 @@ class Input {
                 if (held[12].pressed as Boolean) y = -1.0
                 if (held[13].pressed as Boolean) y = 1.0
             }
-            if (hypot(x, y) > 0.35) {
+            if (hypot(x, y) > if (way > 0) LET_GO else 0.35) {
                 dx = x
                 dy = y
                 kind = Kind.PAD
@@ -124,7 +124,13 @@ class Input {
                 kind = Kind.PAD
             }
         }
-        way = if (dx == 0.0 && dy == 0.0) 0 else steady(atan2(dy, dx) * WAYS / (2 * PI))
+        val to = if (dx == 0.0 && dy == 0.0) 0 else steady(atan2(dy, dx) * WAYS / (2 * PI))
+        // Starting and stopping happen at once. A turn waits a moment for the one before, or a shaky stick makes a run too long for its code.
+        age++
+        if (to != way && (to == 0 || way == 0 || age >= TURN_REST)) {
+            way = to
+            age = 0
+        }
         // A tap shorter than a tick still counts.
         if (tapped) button = true
         pressed = tapped || (button && !before)
@@ -146,7 +152,14 @@ class Input {
 
     private fun axis(vararg codes: String) = if (codes.any { it in keys }) 1.0 else 0.0
 
+    /** Ticks since the way last changed. */
+    private var age = 0
+
     private companion object {
+        const val TURN_REST = 4
+
+        /** A stick that has been pushed counts until it is almost back in the middle. */
+        const val LET_GO = 0.25
         val KEYS = setOf("ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "KeyW", "KeyA", "KeyS", "KeyD")
         val FIELDS = setOf("INPUT", "SELECT")
         val BUTTONS = setOf("Space", "Enter", "KeyJ", "KeyX")

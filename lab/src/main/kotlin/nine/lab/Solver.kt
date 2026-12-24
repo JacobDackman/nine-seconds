@@ -35,7 +35,6 @@ class Outcome(val plan: Plan, val tracks: List<Track>, val world: World) {
 class Solver(private val map: GameMap, seed: Int = 1, private val idle: Set<Runner> = emptySet()) {
     private val random = Random(seed)
     private val gaps = gapsOf(map)
-    private val over = Leaps(map)
     private val ways = HashMap<Pair<Set<Spot>, Boolean>, Ways>()
     private val plates = buildList { for (r in 0 until map.height) for (c in 0 until map.width) if (map.plateAt(c, r) >= 0) add(Spot.of(c, r)) }
     private val floors = buildList {
@@ -121,7 +120,7 @@ class Solver(private val map: GameMap, seed: Int = 1, private val idle: Set<Runn
         track.add(s.way, s.leap)
     }
 
-    private fun waysFor(bridges: Set<Spot>, leaps: Boolean) = ways.getOrPut(bridges to leaps) { Ways(map, bridges, if (leaps) over else null) }
+    private fun waysFor(bridges: Set<Spot>, leaps: Boolean) = ways.getOrPut(bridges to leaps) { Ways(map, bridges, leaps) }
 
     private fun randomJob(who: Int): Job = when {
         random.nextInt(3) > 0 || Runner.entries[who] in idle && plates.isEmpty() -> Job(map.lights.random(random))

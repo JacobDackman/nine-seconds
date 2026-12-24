@@ -15,7 +15,7 @@ import kotlin.math.hypot
 
 /** Ways are planned on a grid of half tiles: tile middles, tile corners and the middles of their sides. */
 private const val CELL = TILE / 2
-private const val LOOK = TILE / 4
+private const val LOOK = TILE / 8
 private const val LEAP_COST = 1700.0
 
 /** What to press next to get closer to a place. */
@@ -24,26 +24,11 @@ data class Steer(val way: Int, val leap: Boolean)
 private fun place(cell: Int) = cell * CELL
 private fun cellOf(at: Int) = (at + CELL / 2).floorDiv(CELL)
 
-/** Which leaps cross sky and no wall, for every cell and way. */
-class Leaps(map: GameMap) {
-    private val across = map.width * TILE / CELL + 1
-    private val over = BooleanArray(across * (map.height * TILE / CELL + 1) * WAYS) { i ->
-        val cell = i / WAYS
-        val angle = i % WAYS * CIRCLE / WAYS
-        val tiles = (LOOK..LEAP_LENGTH step LOOK).map { d ->
-            (place(cell % across) + cosine(angle) * d / TILE).floorDiv(TILE) to (place(cell / across) + sine(angle) * d / TILE).floorDiv(TILE)
-        }
-        tiles.none { (c, r) -> map.isWall(c, r) } && tiles.any { (c, r) -> map.isSky(c, r) }
-    }
-
-    fun overSky(cell: Int, way: Int) = over[cell * WAYS + way - 1]
-}
-
 /**
  * The shortest ways over a roof, as if every gate were open: a runner who meets a shut one waits there.
  * [bridges] are tiles of sky that count as floor.
  */
-class Ways(private val map: GameMap, bridges: Set<Spot>, private val leaps: Leaps?) {
+class Ways(private val map: GameMap, bridges: Set<Spot>, private val leaps: Boolean) {
     private val floor = BooleanArray(map.width * map.height) { i ->
         val c = i % map.width
         val r = i / map.width
@@ -53,6 +38,31 @@ class Ways(private val map: GameMap, bridges: Set<Spot>, private val leaps: Leap
     private val down = map.height * TILE / CELL + 1
     private val stand = BooleanArray(across * down) { canStand(place(it % across), place(it / across)) }
     private val fields = HashMap<Spot, DoubleArray>()
+
+    /** For each cell, the cells a leap could start from to land there. */
+    private val before = Array(across * down) { mutableListOf<Int>() }.also { all ->
+        if (leaps) for (i in stand.indices) if (stand[i]) for (way in 1..WAYS) {
+            val (x, y) = landing(place(i % across), place(i / across), way) ?: continue
+            val n = cellAt(cellOf(x), cellOf(y))
+            if (n >= 0) all[n] += i
+        }
+    }
+
+    /** Where a leap from a place would end, if it crosses sky. */
+    private fun landing(x: Int, y: Int, way: Int): Pair<Int, Int>? {
+        val dx = cosine((way - 1) * CIRCLE / WAYS)
+        val dy = sine((way - 1) * CIRCLE / WAYS)
+        var land: Pair<Int, Int>? = null
+        var sky = false
+        for (d in LOOK..LEAP_LENGTH step LOOK) {
+            val px = x + dx * d / TILE
+            val py = y + dy * d / TILE
+            if (map.isWall(px.floorDiv(TILE), py.floorDiv(TILE))) break
+            if (map.isSky(px.floorDiv(TILE), py.floorDiv(TILE))) sky = true
+            else if (sky && d >= TILE && canStand(px, py)) land = px to py
+        }
+        return land
+    }
 
     /** The distance to [to] from every cell. */
     private fun field(to: Spot) = fields.getOrPut(to) {
@@ -78,12 +88,7 @@ class Ways(private val map: GameMap, bridges: Set<Spot>, private val leaps: Leap
                 if (n < 0 || !canStand((place(x) + place(x + dx)) / 2, (place(y) + place(y + dy)) / 2)) continue
                 offer(n, d + CELL * hypot(dx.toDouble(), dy.toDouble()))
             }
-            if (leaps != null) for (way in 1..WAYS) {
-                // Who could land here by leaping this way?
-                val a = (way - 1) * CIRCLE / WAYS
-                val n = cellAt(cellOf(place(x) - cosine(a) * LEAP_LENGTH / TILE), cellOf(place(y) - sine(a) * LEAP_LENGTH / TILE))
-                if (n >= 0 && leaps.overSky(n, way)) offer(n, d + LEAP_COST)
-            }
+            for (n in before[cell]) offer(n, d + LEAP_COST)
         }
         far
     }
@@ -113,7 +118,7 @@ class Ways(private val map: GameMap, bridges: Set<Spot>, private val leaps: Leap
     fun steer(x: Int, y: Int, to: Spot, mayLeap: Boolean): Steer {
         val far = field(to)
         val straight = hypot((to.x - x).toDouble(), (to.y - y).toDouble())
-        var best = near(far, x, y)
+        val best = near(far, x, y)
         var steer = Steer(0, false)
         var least = Double.MAX_VALUE
         for (way in 1..WAYS) {
@@ -128,15 +133,10 @@ class Ways(private val map: GameMap, bridges: Set<Spot>, private val leaps: Leap
                 }
             }
         }
-        if (leaps != null && mayLeap) for (way in 1..WAYS) {
-            val a = (way - 1) * CIRCLE / WAYS
-            val lx = x + cosine(a) * LEAP_LENGTH / TILE
-            val ly = y + sine(a) * LEAP_LENGTH / TILE
-            val from = cellAt(cellOf(x), cellOf(y))
-            if (from < 0 || !leaps.overSky(from, way) || !canStand(lx, ly)) continue
+        if (leaps && mayLeap) for (way in 1..WAYS) {
+            val (lx, ly) = landing(x, y, way) ?: continue
             val d = near(far, lx, ly) + LEAP_COST
-            if (d < best - CELL && d < least) {
-                best = d
+            if (d < best + CELL / 2 && d <= least) {
                 least = d
                 steer = Steer(way, true)
             }

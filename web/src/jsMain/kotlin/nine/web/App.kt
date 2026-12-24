@@ -118,7 +118,10 @@ class App {
         begin()
     }
 
-    /** Back to the title. [fresh] if whoever played has gone, so the next one gets the rooftop of the day. */
+    /** The staff may come in between two games, never into one. */
+    val mayHalt get() = place == Place.TITLE || place == Place.WATCH
+
+    /** Back to the title. [fresh] if whoever played has gone, so the next one begins where every crew does. */
     fun home(fresh: Boolean = false) {
         game = null
         if (fresh) known = false
@@ -239,8 +242,8 @@ class App {
     private fun proof() = Board.read(PROOFS[map])!!
     private fun fromLink() = Board.read(window.location.hash.drop(1))
 
-    /** The pinned rooftop, else the gentlest for a first visit, else the one everybody gets that day. */
-    private fun rooftop() = booth.map ?: if (board.size == 0) 0 else
+    /** Where a new crew begins: the pinned rooftop, the one of the day if the booth wants that, or the gentlest. */
+    private fun rooftop() = booth.map ?: if (!booth.daily) 0 else
         (Date().let { Date.UTC(it.getFullYear(), it.getMonth(), it.getDate()) } / 86_400_000).toInt() % MAPS.size
 
     private companion object {
