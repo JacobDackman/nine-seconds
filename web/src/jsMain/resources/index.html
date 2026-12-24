@@ -15,7 +15,10 @@
 <canvas id="stage" aria-hidden="true"></canvas>
 <main id="game" data-phase="title">
   <header id="top">
-    <ol id="lights" aria-label="Lanterns lit"></ol>
+    <div>
+      <ol id="lights" aria-label="Lanterns lit"></ol>
+      <p id="target"></p>
+    </div>
     <p id="clock" role="timer">9.0</p>
     <ol id="team" aria-label="The team"></ol>
   </header>
@@ -29,22 +32,47 @@
     <p id="uses"></p>
     <p id="hint" aria-live="polite"></p>
   </footer>
-  <p id="call" aria-live="polite"></p>
+  <div id="call" class="sheet" aria-live="polite" hidden>
+    <h2 id="call-next"></h2>
+    <p id="call-news"></p>
+    <p id="call-pass"></p>
+  </div>
+  <p id="redo" hidden><span id="redo-text"></span></p>
   <div id="touch"></div>
   <div id="stick" hidden><i></i></div>
+  <div id="act" aria-hidden="true"></div>
   <section id="title">
     <h1><span>Nine</span> <span>Seconds</span></h1>
-    <p id="pitch">Nine lanterns. Nine seconds.<br>All five of the crew are you.<br><small>Play them all, or pass it on after every turn.</small></p>
-    <button id="play" class="big" type="button">Play</button>
-    <div id="board-box">
-      <h2>Best crews</h2>
-      <ol id="board"></ol>
+    <ol id="guide">
+      <li><canvas id="guide-0" width="480" height="288" aria-hidden="true"></canvas>Nine lanterns.<br>Two matches each.</li>
+      <li><canvas id="guide-1" width="480" height="288" aria-hidden="true"></canvas>Don’t let the<br>owls see you.</li>
+      <li><canvas id="guide-2" width="480" height="288" aria-hidden="true"></canvas>Time rewinds. Your<br>last run joins in.</li>
+    </ol>
+    <div id="start">
+      <button id="play" class="big" type="button">Play</button>
+      <p>Be all five of the crew yourself,<br>or pass it on after every turn.</p>
     </div>
-    <nav aria-label="Rooftop">
-      <button id="before" type="button" aria-label="Rooftop before">‹</button>
-      <span id="rooftop"></span>
-      <button id="after" type="button" aria-label="Next rooftop">›</button>
-    </nav>
+    <div id="aside">
+      <div id="board-box" class="sheet">
+        <h2 id="event"></h2>
+        <p id="tally-1" class="tally"><b id="tally-1-0"></b><b id="tally-1-1"></b></p>
+        <ol id="board"></ol>
+      </div>
+      <div id="last" class="sheet" hidden>
+        <canvas id="last-code" role="img" aria-label="QR code with a link to the last run"></canvas>
+        <p><b id="last-crew"></b><br>Still time to scan your run.</p>
+      </div>
+      <nav id="rooftops" aria-label="Rooftop">
+        <button id="before" type="button" aria-label="Rooftop before">‹</button>
+        <span id="rooftop"></span>
+        <button id="after" type="button" aria-label="Next rooftop">›</button>
+      </nav>
+    </div>
+  </section>
+  <section id="sides">
+    <h2>Who do you light for?</h2>
+    <div><button id="side-1" class="big" type="button"></button><button id="side-2" class="big" type="button"></button></div>
+    <p class="sheet">Every lantern you light counts for your team today.</p>
   </section>
   <section id="watch">
     <p><b id="banner-crew"></b> <span id="banner-score"></span> <span id="banner-dare"></span></p>
@@ -55,6 +83,7 @@
       <h2 id="verdict"></h2>
       <p class="crew"><b id="crew"></b> <button id="rename" class="plain" type="button">Another name</button></p>
       <p id="detail"></p>
+      <p id="tally-2" class="tally"><b id="tally-2-0"></b><b id="tally-2-1"></b></p>
       <button id="again" class="big" type="button">Play again</button>
       <button id="perfect" class="plain" type="button">See a perfect run</button>
     </div>
@@ -68,12 +97,17 @@
     <button id="home" class="plain" type="button" aria-label="Start over"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4v4.5h4.5"/></svg></button>
     <button id="mute" class="plain" type="button" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.500-4H4z"/><path class="on" d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
   </menu>
-  <div id="staff" hidden role="dialog" aria-label="For the booth staff">
+  <div id="staff" class="sheet" hidden role="dialog" aria-label="For the booth staff">
     <h2>For the booth staff</h2>
-    <button id="pin" class="plain" type="button"></button>
-    <button id="export" class="plain" type="button">Save all runs as a table</button>
-    <button id="clear" class="plain" type="button">Empty the board</button>
-    <button id="staff-close" class="plain" type="button">Close</button>
+    <label>Rooftop <select id="staff-roof"></select></label>
+    <label>Title of the board <input id="staff-event" maxlength="28" placeholder="Best crews"></label>
+    <label>Crews can play for <input id="staff-side-0" maxlength="14" placeholder="first team"></label>
+    <label>or for <input id="staff-side-1" maxlength="14" placeholder="second team"></label>
+    <p>
+      <button id="staff-save" class="plain" type="button">Save all runs as a table</button>
+      <button id="staff-clear" class="plain" type="button">Empty the board</button>
+    </p>
+    <button id="staff-close" type="button">Done</button>
   </div>
 </main>
 <script type="module" src="./nine-seconds-web.mjs"></script>

@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 
 class ReplayTest {
     private val random = Random(3)
-    private fun some() = Replay(7, 2025, Runner.entries.map { randomTrack(random) })
+    private fun some() = Replay(7, 2025, Runner.entries.map { randomTrack(random) }, side = 2)
 
     @Test
     fun aRunComesBackAsItWas() = repeat(50) {
@@ -18,6 +18,7 @@ class ReplayTest {
         val back = assertNotNull(Replay.decode(replay.encode()))
         assertEquals(replay.map, back.map)
         assertEquals(replay.crew, back.crew)
+        assertEquals(replay.side, back.side)
         assertEquals(replay.tracks, back.tracks)
     }
 

@@ -15,6 +15,8 @@ class Frame(world: World) {
         val seen = b.seen
         val caughtAt = b.caughtAt
         val usesLeft = b.usesLeft
+        val matches = b.matches
+        val nopeAt = b.nopeAt
     }
 
     class Puff(val x: Int, val y: Int, val age: Int, val left: Int)

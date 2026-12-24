@@ -3,17 +3,17 @@ package nine.web
 import kotlinx.browser.document
 import kotlinx.browser.window
 import nine.CIRCLE
-import nine.Crews
 import nine.LIGHTS
 import nine.MAPS
 import nine.QrCode
 import nine.Runner
 import nine.TICKS_PER_SECOND
 import nine.TURN_TICKS
-import nine.Track
-import nine.World
 import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.HTMLElement
+import org.w3c.dom.HTMLInputElement
+import org.w3c.dom.HTMLSelectElement
+import org.w3c.dom.events.KeyboardEvent
 import org.w3c.dom.url.URL
 import org.w3c.files.Blob
 import org.w3c.files.BlobPropertyBag
@@ -30,12 +30,18 @@ private val POWERS = mapOf(
 /** How many runs the title lists. */
 private const val BOARD_ROWS = 5
 
+/** A code with more dots than this is hard to scan, so then it gives up some of its spare parts. */
+private const val EASY_VERSION = 12
+
 /** The page around the picture: clock, lanterns, team, title, board and score. Only touches what changed. */
 class Screen(private val app: App) {
     private val found = HashMap<String, HTMLElement>()
+    private val said = HashMap<HTMLElement, String>()
+    private val seen = HashMap<String, Any?>()
     private val root = find("game")
     private val stage = Stage(find("stage") as HTMLCanvasElement, find("room"))
-    private val lights = lanterns(find("lights"))
+    private val guide = Guide(List(3) { (find("guide-$it") as HTMLCanvasElement).pen() })
+    private val lights = List(LIGHTS) { add(find("lights"), "li") }
     private val team = Runner.entries.map { r ->
         add(find("team"), "li").also { li ->
             li.title = r.label
@@ -43,57 +49,66 @@ class Screen(private val app: App) {
             li.appendChild(canvas(96, 96).also { bust(it, r.ordinal) })
         }
     }
-    private val said = HashMap<HTMLElement, String>()
-    private val seen = HashMap<String, Any?>()
+    private val staff = Staff(app, ::find) { save() }
 
     init {
         click("play") { app.play() }
         click("again") { app.play() }
         click("home") { app.home() }
-        click("perfect") { app.showPerfect() }
         click("rename") { app.rename() }
+        click("perfect") { app.showPerfect() }
         click("before") { app.pick(app.map - 1) }
         click("after") { app.pick(app.map + 1) }
         click("share") { share() }
         click("mute") { app.sound.muted = !app.sound.muted }
-        click("staff-close") { find("staff").hidden = true }
-        click("pin") { app.booth.map = if (app.booth.map == null) app.map else null }
-        click("clear") {
-            app.board.clear()
-            app.home()
+        for (i in 1..2) click("side-$i") {
+            app.side = i
+            app.play()
         }
-        click("export") { export() }
         window.addEventListener("keydown", { e ->
-            when ((e as org.w3c.dom.events.KeyboardEvent).code) {
-                "Escape" -> app.home()
+            e as KeyboardEvent
+            if (e.target is HTMLInputElement) return@addEventListener
+            when (e.code) {
+                "Escape" -> if (app.halted) staff.close() else app.home()
                 "KeyM" -> app.sound.muted = !app.sound.muted
-                "F2" -> find("staff").let { it.hidden = !it.hidden }
+                "F2" -> if (app.halted) staff.close() else staff.open()
             }
         })
     }
 
     fun show(time: Double) {
         val game = app.game
-        root.dataset["phase"] = game?.phase?.name?.lowercase() ?: if (app.showing) "watch" else "title"
-        val f = app.frame ?: changed("idle", app.map) { Frame(World(MAPS[app.map], Runner.entries.map { Track() })) }
+        root.dataset["phase"] = if (app.place == App.Place.GAME) game!!.phase.name.lowercase() else app.place.name.lowercase()
+        root.dataset["with"] = app.input.kind.name.lowercase()
+        val f = app.frame
         stage.draw(f, game?.me ?: -1, time, if (game?.phase == Game.Phase.READY) game.trails else emptyList())
         find("mute").classList.toggle("off", app.sound.muted)
-        say("pin", if (app.booth.map == null) "Keep this rooftop every day" else "Back to a new rooftop a day")
         status(f, game)
-        call(game)
-        when {
-            game == null -> title()
-            game.phase == Game.Phase.END -> end()
-            game.me >= 0 -> card(game)
+        when (app.place) {
+            App.Place.TITLE -> title(time)
+            App.Place.WATCH -> banner()
+            App.Place.SIDES -> sides()
+            App.Place.GAME -> {
+                call(game!!)
+                if (game.me >= 0) card(game)
+            }
+            App.Place.END -> end()
         }
     }
 
     private fun status(f: Frame, game: Game?) {
         val left = TURN_TICKS - f.tick
-        val clock = find("clock")
         say("clock", (ceil(left * 10.0 / TICKS_PER_SECOND) / 10).asDynamic().toFixed(1) as String)
-        clock.className = if (left > 3 * TICKS_PER_SECOND) "" else if (left > TICKS_PER_SECOND) "late" else "last"
-        light(lights, f)
+        find("clock").className = if (game?.hurry == true) "fast" else if (left > 3 * TICKS_PER_SECOND) "" else if (left > TICKS_PER_SECOND) "late" else "last"
+        // Lit lanterns first, in the order they were lit.
+        val by = f.takenAt.indices.filter { f.takenAt[it] >= 0 }.sortedBy { f.takenAt[it] }.map { f.takenBy[it] }
+        val goal = if (game == null) null else app.target
+        for ((i, li) in lights.withIndex()) {
+            li.classList.toggle("lit", i < by.size)
+            li.classList.toggle("goal", goal != null && i == goal.lights - 1)
+            if (i < by.size) li.style.setProperty("--by", TINTS[by[i]])
+        }
+        say("target", goal?.let { "To beat: ${it.lights} by ${it.crew}" }.orEmpty())
         for ((i, li) in team.withIndex()) {
             li.classList.toggle("now", i == game?.me)
             li.classList.toggle("ran", game == null || game.me < 0 || i < game.me)
@@ -101,24 +116,31 @@ class Screen(private val app: App) {
         }
     }
 
-    /** One line across the roofs when something new begins. */
-    private fun call(game: Game?) = say("call", when {
-        game == null -> ""
-        game.phase == Game.Phase.REWIND && game.me < Runner.entries.lastIndex -> Runner.entries.let { "${it[game.me].label} will do it all again. Now you’re ${it[game.me + 1].label}." }
-        game.phase == Game.Phase.REWIND -> "Now all five of you, together."
-        else -> ""
-    })
-
-    private fun lanterns(list: HTMLElement) = List(LIGHTS) { add(list, "li") }
-
-    /** Lit lanterns first, in the order they were lit. */
-    private fun light(marks: List<HTMLElement>, f: Frame) {
-        val by = f.takenAt.indices.filter { f.takenAt[it] >= 0 }.sortedBy { f.takenAt[it] }.map { f.takenBy[it] }
-        for ((i, li) in marks.withIndex()) {
-            li.classList.toggle("lit", i < by.size)
-            if (i < by.size) li.style.setProperty("--by", TINTS[by[i]])
+    /** Between two turns: what the last one changed, and who is next. */
+    private fun call(game: Game) {
+        val on = game.phase == Game.Phase.REWIND
+        find("call").hidden = !on
+        if (on) {
+            val next = Runner.entries.getOrNull(game.me + 1)
+            val me = Runner.entries[game.me].label
+            say("call-next", if (next == null) "Now all five at once!" else "Next: ${next.label}")
+            say("call-news", when {
+                game.news.saved.isNotEmpty() -> "You saved ${names(game.news.saved)} from the owls!"
+                game.news.lost.isNotEmpty() -> "This time the owls saw ${names(game.news.lost)}."
+                next == null -> "Everybody watch."
+                else -> "$me will do all of that again beside you."
+            })
+            say("call-pass", if (next == null) "" else "Pass it on, or play on.")
+        }
+        find("redo").hidden = !game.mayRedo
+        if (game.mayRedo) {
+            val again = Runner.entries[if (on) game.me else game.me - 1].label
+            say("redo-text", (if (app.input.kind == Input.Kind.KEYS) "Hold Space" else if (app.input.kind == Input.Kind.PAD) "Hold a button" else "Hold your right thumb down") + " to take $again’s turn again. Once a game.")
+            find("redo").style.setProperty("--held", "${(game.redoing * 100).toInt()}%")
         }
     }
+
+    private fun names(all: List<String>) = if (all.size == 1) all[0] else all.dropLast(1).joinToString() + " and " + all.last()
 
     private fun card(game: Game) {
         val r = Runner.entries[game.me]
@@ -132,40 +154,68 @@ class Screen(private val app: App) {
         changed("uses", left to game.me) {
             find("uses").innerHTML = (0 until r.uses).joinToString("") { if (it < left) "<i></i>" else "<i class=\"spent\"></i>" }
         }
-        say(
-            "hint",
-            if (game.phase != Game.Phase.READY) "" else when (app.input.kind) {
-                Input.Kind.KEYS -> if (game.me == 0) "Arrows run, Space acts" else "Go when ready"
-                Input.Kind.PAD -> if (game.me == 0) "Stick runs, any button acts" else "Go when ready"
-                Input.Kind.TOUCH -> if (game.me == 0) "Left thumb runs, right thumb acts" else "Go when ready"
-            },
-        )
+        say("hint", if (game.phase != Game.Phase.READY) "" else if (game.me > 0) "Move to start the clock" else when (app.input.kind) {
+            Input.Kind.KEYS -> "Arrows run, Space acts. Move to start."
+            Input.Kind.PAD -> "Stick runs, any button acts. Move to start."
+            Input.Kind.TOUCH -> "Left thumb runs, right thumb acts"
+        })
     }
 
-    private fun title() {
+    private fun title(time: Double) {
+        guide.draw(time)
         say("rooftop", MAPS[app.map].name)
-        val run = app.backdrop
-        say("banner-crew", if (app.perfect) "Perfect run" else run?.crew.orEmpty())
-        say("banner-score", run?.let { "${it.lights} of $LIGHTS" }.orEmpty())
-        say("banner-dare", when {
-            app.perfect -> "Found by the solver in our lab. Yours can look different."
-            app.guest != null -> "Can your crew beat it?"
-            else -> "Best run here. Press any button to beat it."
-        })
+        find("rooftops").hidden = app.booth.map != null
+        say("event", app.booth.event.ifEmpty { "Best crews" })
         val best = app.board.best(app.map).take(BOARD_ROWS)
         changed("board", best.map { it.code }) {
             find("board").innerHTML = ""
             for (e in best) add(find("board"), "li").also { li ->
                 add(li, "b").textContent = e.crew
                 add(li, "span").textContent = "${e.lights} of $LIGHTS"
-                add(li, "small").textContent = "${seconds(e.lastLight)} s"
+                add(li, "small").textContent = "${seconds(e.left)} s left"
             }
         }
-        find("board-box").hidden = best.isEmpty()
+        tally(1)
+        find("board-box").hidden = best.isEmpty() && !app.booth.versus
+        val last = app.result
+        find("last").hidden = last == null
+        if (last != null) changed("last", last.code) {
+            say("last-crew", last.crew)
+            code(last, find("last-code") as HTMLCanvasElement)
+        }
+    }
+
+    /** The two teams' lanterns of the day, as a tug of war. */
+    private fun tally(box: Int) {
+        val on = app.booth.versus
+        find("tally-$box").hidden = !on
+        if (!on) return
+        val sums = List(2) { app.board.total(it + 1) }
+        for (i in 0..1) say("tally-$box-$i", "${app.booth.sides[i]} ${sums[i]}")
+        find("tally-$box").style.setProperty("--share", "${if (sums.sum() == 0) 50 else sums[0] * 100 / sums.sum()}%")
+    }
+
+    private fun sides() {
+        for (i in 1..2) {
+            say("side-$i", app.booth.sides[i - 1])
+            find("side-$i").classList.toggle("on", app.side == i)
+        }
+    }
+
+    private fun banner() {
+        val run = app.backdrop
+        say("banner-crew", if (app.perfect) "A perfect run" else run.crew)
+        say("banner-score", "${run.lights} of $LIGHTS")
+        say("banner-dare", when {
+            app.perfect -> "Found by our solver. Press a button to play."
+            app.guest != null -> "Can your crew beat it?"
+            else -> "Best run here. Press a button to beat it."
+        })
     }
 
     private fun end() {
         val e = app.result ?: return
+        tally(2)
         changed("end", e.code) {
             say("score", "${e.lights} of $LIGHTS")
             say("verdict", when (e.lights) {
@@ -174,24 +224,29 @@ class Screen(private val app: App) {
                 in 4..6 -> "Good crew."
                 else -> "The owls had a nice day."
             })
-            say("crew", Crews.name(e.replay.crew))
+            say("crew", e.crew)
             val rank = app.board.best(e.replay.map).indexOfFirst { it.code == e.code } + 1
-            val caught = app.frame!!.runners.filter { it.caughtAt >= 0 }.map { Runner.entries[it.who].label }
+            val caught = app.frame.runners.filter { it.caughtAt >= 0 }.map { Runner.entries[it.who].label }
+            val goal = app.target
             say("detail", listOfNotNull(
-                app.guest?.let { g -> if (e.beats(g)) "You beat ${g.crew}!" else "${g.crew} still lead with ${g.lights}." },
-                if (rank == 1) "Best run here so far." else "Number $rank here.",
-                if (e.lights > 0) "Last lantern at ${seconds(e.lastLight)} s." else null,
-                if (caught.isEmpty()) null else "Caught: ${caught.joinToString()}.",
+                if (goal == null) null else if (e.beats(goal)) "You beat ${goal.crew}!" else "${goal.crew} still lead with ${goal.lights}.",
+                if (rank == 1) "Best run here today." else "Number $rank here today.",
+                if (e.lights > 0) "${seconds(e.left)} s left on the clock." else null,
+                if (caught.isEmpty()) null else "Caught: ${names(caught)}.",
             ).joinToString(" "))
             find("perfect").hidden = e.lights == LIGHTS
-            QrCode.of(link(e))?.let { code(it) }
+            say("share", "Share the link")
+            code(e, find("code") as HTMLCanvasElement)
         }
     }
 
     private fun link(e: Entry) = window.location.href.substringBefore('#').substringBefore('?') + "#" + e.code
 
-    private fun code(qr: QrCode) {
-        val on = find("code") as HTMLCanvasElement
+    /** Draws a run's code. A run too long for any code leaves the space empty, never somebody else's code. */
+    private fun code(e: Entry, on: HTMLCanvasElement) {
+        val qr = QrCode.of(link(e))?.takeIf { it.version <= EASY_VERSION } ?: QrCode.of(link(e), QrCode.Level.LOW)
+        on.hidden = qr == null
+        if (qr == null) return
         val dot = 6
         on.width = (qr.size + 8) * dot
         on.height = on.width
@@ -209,18 +264,22 @@ class Screen(private val app: App) {
         val e = app.result ?: return
         val said = "${e.crew} lit ${e.lights} of $LIGHTS lanterns in nine seconds. Can your crew beat it?"
         val nav = window.navigator.asDynamic()
-        if (nav.share != undefined) {
-            val what = js("({})")
-            what.text = said
-            what.url = link(e)
-            // Closing the share sheet counts as an error; there is nothing to do about it.
-            nav.share(what).catch { _: dynamic -> }
-        } else nav.clipboard.writeText("$said ${link(e)}").then { _: dynamic -> say("share", "Link copied") }
+        try {
+            if (nav.share != undefined) {
+                val what = js("({})")
+                what.text = said
+                what.url = link(e)
+                // Closing the share sheet counts as an error; there is nothing to do about it.
+                nav.share(what).catch { _: dynamic -> }
+            } else nav.clipboard.writeText("$said ${link(e)}").then({ _: dynamic -> say("share", "Link copied") }, { _: dynamic -> say("share", "Scan the code instead") })
+        } catch (_: Throwable) {
+            say("share", "Scan the code instead")
+        }
     }
 
-    private fun export() {
+    private fun save() {
         val a = document.createElement("a").asDynamic()
-        a.href = URL.createObjectURL(Blob(arrayOf(app.board.table()), BlobPropertyBag("text/csv")))
+        a.href = URL.createObjectURL(Blob(arrayOf(app.board.table(app.booth.sides)), BlobPropertyBag("text/csv")))
         a.download = "nine-seconds.csv"
         a.click()
     }
@@ -238,13 +297,11 @@ class Screen(private val app: App) {
         }
     }
 
-    /** Runs [make] only when [key] differs from last time, and keeps what it gave. */
-    private fun <T> changed(what: String, key: Any?, make: () -> T): T {
-        if (what !in seen || seen[what] != key) {
-            seen[what] = key
-            seen["$what="] = make()
-        }
-        return seen["$what="].unsafeCast<T>()
+    /** Runs [make] only when [key] differs from last time. */
+    private fun changed(what: String, key: Any?, make: () -> Unit) {
+        if (what in seen && seen[what] == key) return
+        seen[what] = key
+        make()
     }
 
     private fun click(id: String, then: () -> Unit) {
@@ -256,6 +313,50 @@ class Screen(private val app: App) {
 
     private fun add(to: HTMLElement, tag: String) = to.appendChild(document.createElement(tag)) as HTMLElement
     private fun find(id: String) = found.getOrPut(id) { document.getElementById(id) as HTMLElement }
+}
+
+/** The panel for the people who run the booth. Nobody can play while it is open. */
+private class Staff(private val app: App, private val find: (String) -> HTMLElement, save: () -> Unit) {
+    private val roof = find("staff-roof") as HTMLSelectElement
+    private val event = find("staff-event") as HTMLInputElement
+    private val sides = List(2) { find("staff-side-$it") as HTMLInputElement }
+    private val clear = find("staff-clear")
+
+    init {
+        roof.innerHTML = "<option value=\"\">A new one every day</option>" + MAPS.withIndex().joinToString("") { (i, m) -> "<option value=\"$i\">${m.name}</option>" }
+        find("staff-save").onclick = { save() }
+        find("staff-close").onclick = { close() }
+        clear.onclick = {
+            if (clear.classList.contains("sure")) {
+                app.clear()
+                ask(false)
+            } else ask(true)
+        }
+    }
+
+    fun open() {
+        app.halted = true
+        roof.value = app.booth.map?.toString().orEmpty()
+        event.value = app.booth.event
+        for ((i, s) in sides.withIndex()) s.value = app.booth.sides[i]
+        ask(false)
+        find("staff").hidden = false
+        roof.focus()
+    }
+
+    fun close() {
+        app.booth.map = roof.value.toIntOrNull()
+        app.booth.event = event.value
+        app.booth.sides = sides.map { it.value }
+        find("staff").hidden = true
+        app.halted = false
+        app.home(fresh = true)
+    }
+
+    private fun ask(sure: Boolean) {
+        clear.classList.toggle("sure", sure)
+        clear.textContent = if (sure) "Yes, forget ${app.board.size} runs for good" else "Empty the board"
+    }
 }
 
 private operator fun org.w3c.dom.DOMStringMap.set(key: String, value: String) {

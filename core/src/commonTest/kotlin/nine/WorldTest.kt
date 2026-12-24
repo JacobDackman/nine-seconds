@@ -52,6 +52,13 @@ class WorldTest {
     }
 
     @Test
+    fun aRunnerHasTwoMatches() {
+        val w = World(roof("############", "#1.*..*..*.#", "############"), listOf(track(go(RIGHT, 300)))).run()
+        assertEquals(MATCHES, w.lightsTaken)
+        assertEquals(0, w.bodies[0].matches)
+    }
+
+    @Test
     fun nobodyFallsOffTheRoof() {
         val w = World(roof("#######", "#1.   #", "#######"), listOf(track(go(RIGHT, 300)))).run()
         assertTrue(w.bodies[0].x <= 3 * TILE - RADIUS)

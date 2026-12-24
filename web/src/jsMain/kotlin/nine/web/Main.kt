@@ -8,7 +8,11 @@ private const val MOST_TICKS = 5.0
 
 fun main() {
     val pages = window.navigator.asDynamic().serviceWorker
-    if (pages != undefined) pages.register("worker.js").catch { _: dynamic -> }
+    try {
+        if (pages != undefined) pages.register("worker.js").catch { _: dynamic -> }
+    } catch (_: Throwable) {
+        // Without it the game only needs a network to load.
+    }
     val app = App()
     val screen = Screen(app)
     var last = window.performance.now()

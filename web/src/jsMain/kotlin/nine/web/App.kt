@@ -4,12 +4,16 @@ import kotlinx.browser.window
 import nine.Crews
 import nine.MAPS
 import nine.PROOFS
+import nine.Replay
 import nine.TICKS_PER_SECOND
+import nine.WAYS
 import kotlin.js.Date
 import kotlin.random.Random
 
 /** Which screen is up, and what leads from one to the next. */
 class App {
+    enum class Place { TITLE, WATCH, SIDES, GAME, END }
+
     val input = Input()
     val sound = Sound()
     val board = Board()
@@ -18,130 +22,189 @@ class App {
     var game: Game? = null
         private set
 
-    /** The run the last game put on the board. */
+    /** The run the last game put on the board. It stays on the title for a while, for those who missed their code. */
     var result: Entry? = null
         private set
+    private var resultAge = 0
 
     /** The run a visitor's link brought along. */
-    var guest: Entry? = window.location.hash.drop(1).let { code -> Board.read(code)?.let { Entry(code, "", it) } }
+    var guest = fromLink()
+        private set
+    var map = guest?.replay?.map ?: rooftop()
         private set
 
-    var map = guest?.replay?.map ?: booth.map ?: if (board.size == 0) 0 else ofToday()
-        private set
+    /** The day the rooftop was chosen for. */
+    private var day = Board.today()
 
-    /** The run that plays behind the title. */
-    var backdrop = backdropRun()
+    /** The run that plays behind the title, and whether it is the solver's and not a player's. */
+    var backdrop = guest ?: favorite()
         private set
-    private var reel = backdrop?.let { reelOf(it) }
+    val perfect get() = backdrop.code == PROOFS[map]
+    private var reel = Reel(MAPS[map], backdrop.replay.tracks)
     private var pause = 0
 
-    /** The backdrop is the solver's run, not a player's. */
-    var perfect = false
+    /** Somebody asked to see the backdrop, so it may sound. */
+    private var asked = guest != null
+
+    /** What the game being played has to beat. */
+    var target: Entry? = null
         private set
 
-    /** The backdrop has the screen to itself. */
-    var showing = guest != null
+    var place = if (guest != null) Place.WATCH else Place.TITLE
         private set
-    val frame get() = game?.frame ?: reel?.frame
+    val frame get() = game?.frame ?: reel.frame
+
+    /** The side under the cursor while a crew chooses whom to play for. */
+    var side = 1
+
+    /** The staff panel is open and nobody plays. */
+    var halted = false
+    private var steered = false
+
+    init {
+        window.addEventListener("hashchange", {
+            fromLink()?.let {
+                guest = it
+                map = it.replay.map
+                game = null
+                rest(Place.WATCH, asked = true)
+            }
+        })
+    }
 
     fun pick(to: Int) {
         map = to.mod(MAPS.size)
-        if (booth.map != null) booth.map = map
         guest = guest?.takeIf { it.replay.map == map }
-        rest(false)
+        rest(Place.TITLE)
     }
 
+    /** A press on the title: choose a side first if two teams are up. */
     fun play() {
-        result = null
-        perfect = false
+        if (booth.versus && place != Place.SIDES) {
+            game = null
+            place = Place.SIDES
+            return
+        }
+        target = guest?.takeIf { it.replay.map == map } ?: board.best(map).firstOrNull()
         sound.ready()
-        game = Game(map, Random.nextInt(Crews.COUNT), input, sound)
+        game = Game(map, Random.nextInt(Crews.COUNT), if (booth.versus) side else 0, input, sound)
+        place = Place.GAME
     }
 
-    fun home() {
+    /** Back to the title. [fresh] if whoever played has gone, so the next one gets the rooftop of the day. */
+    fun home(fresh: Boolean = false) {
         game = null
-        result = null
-        perfect = false
-        rest(false)
+        if (fresh || day != Board.today()) {
+            day = Board.today()
+            guest = null
+            map = rooftop()
+        }
+        rest(Place.TITLE)
     }
 
     /** Shows a run without a mistake on the rooftop just played. */
     fun showPerfect() {
         game = null
-        guest = null
-        perfect = true
-        rest(true)
+        rest(Place.WATCH, proof(), asked = true)
     }
 
     fun rename() {
         val r = result ?: return
         board.remove(r)
-        result = board.add(nine.Replay(r.replay.map, Random.nextInt(Crews.COUNT), r.replay.tracks))
+        result = board.add(Replay(r.replay.map, Random.nextInt(Crews.COUNT), r.replay.tracks, r.replay.side))
+    }
+
+    fun clear() {
+        board.clear()
+        result = null
+        home(fresh = true)
     }
 
     fun tick() {
         input.read()
-        val g = game
-        if (g == null) {
-            if (input.pressed) play() else backdropTick()
-            return
+        if (halted) return
+        if (result != null && place != Place.END && ++resultAge > KEEP_SECONDS * TICKS_PER_SECOND) result = null
+        when (place) {
+            Place.TITLE, Place.WATCH -> {
+                val turn = steer()
+                if (input.pressed) play() else if (turn != 0 && booth.map == null) pick(map + turn) else backdropTick()
+            }
+            Place.SIDES -> {
+                if (steer() != 0) side = 3 - side
+                if (input.pressed) play()
+            }
+            Place.GAME -> repeat(if (game!!.hurry) HURRY else 1) { gameTick() }
+            Place.END -> {
+                pause++
+                // The first presses are left over from the game.
+                if (input.pressed && pause > PATIENCE_TICKS) play()
+                else if (pause > END_SECONDS * TICKS_PER_SECOND) home(fresh = true)
+            }
         }
-        val before = g.phase
+    }
+
+    private fun gameTick() {
+        val g = game ?: return
+        if (place != Place.GAME) return
         g.tick()
         if (g.phase == Game.Phase.END) {
-            if (before != g.phase) {
-                result = board.add(g.replay)
-                sound.end(result!!.lights)
-            } else if (input.pressed && g.idle >= 1) return play()
+            result = board.add(g.replay)
+            resultAge = 0
+            sound.end(result!!.lights)
+            place = Place.END
+            pause = 0
+        } else if (g.idle >= IDLE_SECONDS) home(fresh = true)
+    }
+
+    /** A push to the left or right, once each time: -1, 1 or 0. */
+    private fun steer(): Int {
+        val turn = when (input.way) {
+            1, 2, WAYS -> 1
+            WAYS / 2, WAYS / 2 + 1, WAYS / 2 + 2 -> -1
+            else -> 0
         }
-        if (g.idle >= IDLE_SECONDS) home()
+        val fresh = turn != 0 && !steered
+        steered = turn != 0
+        return if (fresh) turn else 0
     }
 
     /** The title and the best run take turns. */
     private fun backdropTick() {
-        val r = reel ?: return
-        if (!r.done) {
-            r.advance()
-            // A booth's own best run plays without sound, over and over. One that somebody asked to see doesn't.
-            if (showing && (guest != null || perfect)) sound.hear(r.frame)
+        if (!reel.done) {
+            reel.advance()
+            // A booth's own best run plays without sound, over and over.
+            if (place == Place.WATCH && asked) sound.hear(reel.frame)
         } else if (++pause > PAUSE_TICKS) {
-            showing = !showing
-            perfect = false
-            rest(showing)
+            if (place == Place.TITLE && guest == null && day != Board.today()) home()
+            else rest(if (place == Place.TITLE) Place.WATCH else Place.TITLE)
         }
     }
 
-    private fun rest(show: Boolean) {
-        showing = show
+    private fun rest(at: Place, run: Entry = guest ?: favorite(), asked: Boolean = false) {
+        place = at
         pause = 0
-        backdrop = backdropRun()
-        reel = backdrop?.let { reelOf(it) }
+        backdrop = run
+        this.asked = asked
+        reel = Reel(MAPS[map], run.replay.tracks)
     }
 
-    private fun backdropRun() = when {
-        perfect -> Board.read(PROOFS[map])?.let { Entry(PROOFS[map], "", it) }
-        else -> guest ?: board.best(map).firstOrNull()
-    }
+    /** The best run here, or the solver's while there is none. */
+    private fun favorite() = board.best(map).firstOrNull() ?: proof()
+    private fun proof() = Board.read(PROOFS[map])!!
+    private fun fromLink() = Board.read(window.location.hash.drop(1))
 
-    private fun reelOf(e: Entry) = Reel(MAPS[e.replay.map], e.replay.tracks)
+    /** The pinned rooftop, else the gentlest for a first visit, else the one everybody gets that day. */
+    private fun rooftop() = booth.map ?: if (board.size == 0) 0 else
+        (Date().let { Date.UTC(it.getFullYear(), it.getMonth(), it.getDate()) } / 86_400_000).toInt() % MAPS.size
 
     private companion object {
         const val IDLE_SECONDS = 45
-        const val PAUSE_TICKS = 2 * TICKS_PER_SECOND
+        const val END_SECONDS = 60
+        const val KEEP_SECONDS = 180
+        const val PAUSE_TICKS = TICKS_PER_SECOND
+        const val PATIENCE_TICKS = 5 * TICKS_PER_SECOND / 2
 
-        /** Everybody gets the same rooftop on the same day. */
-        fun ofToday() = (Date().let { Date.UTC(it.getFullYear(), it.getMonth(), it.getDate()) } / 86_400_000).toInt() % MAPS.size
-    }
-}
-
-/** What the staff of a booth can set. Kept in the browser. */
-class Booth {
-    /** The rooftop pinned for the event, or null for one a day. */
-    var map: Int?
-        get() = window.localStorage.getItem(MAP)?.toIntOrNull()?.takeIf { it in MAPS.indices }
-        set(value) = if (value == null) window.localStorage.removeItem(MAP) else window.localStorage.setItem(MAP, "$value")
-
-    private companion object {
-        const val MAP = "nine.map"
+        /** Ticks for one while a runner has nothing left to do. */
+        const val HURRY = 4
     }
 }

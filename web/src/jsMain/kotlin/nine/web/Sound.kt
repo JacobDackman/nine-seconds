@@ -24,10 +24,10 @@ class Sound {
     private var lastStep = -1
     private val playing = DoubleArray(Runner.entries.size)
 
-    var muted = window.localStorage.getItem(MUTED) != null
+    var muted = Store[MUTED] != null
         set(value) {
             field = value
-            if (value) window.localStorage.setItem(MUTED, "1") else window.localStorage.removeItem(MUTED)
+            Store[MUTED] = if (value) "1" else null
             out.gain.setTargetAtTime(if (value) 0 else LOUDNESS, context.currentTime, 0.02)
         }
 

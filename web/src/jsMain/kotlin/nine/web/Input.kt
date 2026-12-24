@@ -7,6 +7,7 @@ import org.w3c.dom.HTMLElement
 import org.w3c.dom.events.KeyboardEvent
 import org.w3c.dom.pointerevents.PointerEvent
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -41,6 +42,8 @@ class Input {
     init {
         window.addEventListener("keydown", { e ->
             e as KeyboardEvent
+            // Typing in the staff panel is not playing.
+            if ((e.target as? HTMLElement)?.tagName in FIELDS) return@addEventListener
             if (e.code in KEYS || e.code in BUTTONS) {
                 // Enter and Space on a focused button stay the button's own.
                 if (e.code in BUTTONS && (e.target as? HTMLElement)?.tagName == "BUTTON") return@addEventListener
@@ -100,7 +103,7 @@ class Input {
                 dy = it.dy
             }
         }
-        for (p in window.navigator.asDynamic().getGamepads().unsafeCast<Array<dynamic>>()) {
+        for (p in gamepads()) {
             if (p == null) continue
             val held = p.buttons.unsafeCast<Array<dynamic>>()
             var x = (p.axes[0] as? Double) ?: 0.0
@@ -121,17 +124,31 @@ class Input {
                 kind = Kind.PAD
             }
         }
-        way = if (dx == 0.0 && dy == 0.0) 0 else (atan2(dy, dx) * WAYS / (2 * PI)).roundToInt().mod(WAYS) + 1
+        way = if (dx == 0.0 && dy == 0.0) 0 else steady(atan2(dy, dx) * WAYS / (2 * PI))
         // A tap shorter than a tick still counts.
         if (tapped) button = true
         pressed = tapped || (button && !before)
         tapped = false
     }
 
+    /** The nearest way, but a stick between two of them stays with the one it had. That keeps runs short too. */
+    private fun steady(turn: Double): Int {
+        val off = (turn - (way - 1) + WAYS / 2.0).mod(WAYS.toDouble()) - WAYS / 2.0
+        return if (way > 0 && abs(off) < 0.75) way else turn.roundToInt().mod(WAYS) + 1
+    }
+
+    /** Some pages may not ask for gamepads. They play on with keys. */
+    private fun gamepads(): Array<dynamic> = try {
+        window.navigator.asDynamic().getGamepads().unsafeCast<Array<dynamic>?>() ?: emptyArray()
+    } catch (_: Throwable) {
+        emptyArray()
+    }
+
     private fun axis(vararg codes: String) = if (codes.any { it in keys }) 1.0 else 0.0
 
     private companion object {
         val KEYS = setOf("ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "KeyW", "KeyA", "KeyS", "KeyD")
+        val FIELDS = setOf("INPUT", "SELECT")
         val BUTTONS = setOf("Space", "Enter", "KeyJ", "KeyX")
     }
 }

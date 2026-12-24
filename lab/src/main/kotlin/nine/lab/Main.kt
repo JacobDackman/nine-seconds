@@ -26,7 +26,7 @@ fun main(args: Array<String>) {
 private fun <T> each(maps: List<Int>, work: (Int) -> T): List<T> = maps.parallelStream().map(work).toList()
 
 private fun people(maps: List<Int>) = each(maps) { m ->
-    MAPS[m].name + listOf(2 to 100, 6 to 40, 20 to 12).joinToString("") { (ideas, games) ->
+    MAPS[m].name + listOf(2 to 100, 6 to 40).joinToString("") { (ideas, games) ->
         val solver = Solver(MAPS[m], seed = ideas)
         val worlds = List(games) { solver.person(ideas) }
         val scores = worlds.map { it.lightsTaken }
@@ -37,9 +37,12 @@ private fun people(maps: List<Int>) = each(maps) { m ->
 
 private fun prove(file: File, seconds: Int, maps: List<Int>) {
     val runs = PROOFS.toMutableList()
+    // With cores to spare, several searches start from different places and the best one counts.
+    val searches = maxOf(1, Runtime.getRuntime().availableProcessors() / maps.size)
     each(maps) { m ->
-        val solver = Solver(MAPS[m], seed = m)
-        val best = solver.trim(solver.solve(seconds * 1000L))
+        val (solver, best) = each(List(searches) { m + it * MAPS.size }) { seed ->
+            Solver(MAPS[m], seed).let { it to it.trim(it.solve(seconds * 1000L)) }
+        }.maxBy { (_, o) -> o.value }
         val replay = Replay(m, 0, best.tracks)
         check(World.play(MAPS[m], Replay.decode(replay.encode())!!.tracks).lightsTaken == best.lights)
         println("%-16s %d lanterns, the last at %.1f s, %d caught, %d runs tried".format(Locale.ROOT, MAPS[m].name, best.lights, best.world.lastLight / 60.0, best.world.bodies.count { it.caught }, solver.played))

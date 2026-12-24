@@ -32,6 +32,9 @@ private const val LANTERN = 1.3
 /** Floor and front of a walkway, then of each house. */
 private val ROOFS = listOf("#e3e6ee" to "#8e97b5", "#f9ecd2" to "#e0795a", "#e4f1e2" to "#3f9a94", "#f7dfd2" to "#d99a3d", "#e9e4f5" to "#8a7cc2", "#dceef3" to "#c96a7c")
 
+/** Why the button did nothing, for each runner. */
+private val NOPES = listOf("No plate here", "No gap here", "No room to land", "", "")
+
 /** Draws a [Frame] on a canvas that fills the window, with the roofs inside [room]. */
 class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement) {
     private val pen = canvas.pen()
@@ -76,7 +79,35 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             standing(f, time)
             fogs(f, time)
             sparks(f)
+            overhead(f, me)
             if (f.asleep) finale(f, time)
+        }
+    }
+
+    /** Over the runner being played: the matches they still have, or why the button did nothing. */
+    private fun Pen.overhead(f: Frame, me: Int) {
+        val b = f.runners.getOrNull(me) ?: return
+        if (b.leap > 0) return
+        if (b.nopeAt >= 0 && f.tick - b.nopeAt < 50) {
+            val why = if (b.usesLeft == 0) "All used up" else NOPES[me]
+            at(b.x.tiles, b.y.tiles - 1.75) {
+                font = "700 0.4px Figtree"
+                textAlign = CanvasTextAlign.CENTER
+                val w = measureText(why).width + 0.5
+                inked(PAPER, 0.055) { box(-w / 2, -0.32, w, 0.6, 0.16) }
+                fillStyle = INK
+                fillText(why, 0.0, 0.12)
+            }
+        } else if (b.caughtAt < 0 && b.seen == 0) for (k in 0 until b.matches) at(b.x.tiles + (k - (b.matches - 1) / 2.0) * 0.34, b.y.tiles - 1.3) { match() }
+    }
+
+    private fun Pen.match() {
+        line(INK, 0.13) { seg(0.0, 0.0, 0.0, -0.2) }
+        line("#e9c9a0", 0.06) { seg(0.0, 0.0, 0.0, -0.2) }
+        inked(GLOW, 0.045) {
+            moveTo(0.0, -0.52)
+            quadraticCurveTo(0.16, -0.32, 0.0, -0.18)
+            quadraticCurveTo(-0.16, -0.32, 0.0, -0.52)
         }
     }
 

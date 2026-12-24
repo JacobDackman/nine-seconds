@@ -18,8 +18,11 @@ const val SPEED = 78
 /** Half the width of a runner. */
 const val RADIUS = 310
 
-/** How close a runner must be to take a light. */
-const val REACH = 640
+/** How close a runner must be to light a lantern. */
+const val REACH = 760
+
+/** Lanterns each runner can light. Five times two is ten, so nine takes the whole team. */
+const val MATCHES = 2
 
 /** Ticks a lookout must see a runner to catch them. */
 const val CATCH_TICKS = 18

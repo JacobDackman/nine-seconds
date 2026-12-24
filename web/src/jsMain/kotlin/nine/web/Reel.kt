@@ -11,6 +11,7 @@ class Reel(val map: GameMap, val tracks: List<Track>) {
     private var at = 0
     val frame get() = frames[at]
     val done get() = world.done
+    val last get() = frames.last()
 
     /** Plays one more tick. */
     fun advance() {

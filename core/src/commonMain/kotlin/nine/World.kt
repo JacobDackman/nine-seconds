@@ -25,6 +25,10 @@ class Body(val who: Int, start: Spot) {
     var facing = 0
     var moving = false
     var usesLeft = Runner.entries[who].uses
+    var matches = MATCHES
+
+    /** The last tick the button found nothing to do, or -1. */
+    var nopeAt = -1
 
     /** Ticks a lookout has had this runner in view. */
     var seen = 0
@@ -110,8 +114,11 @@ class World(val map: GameMap, private val tracks: List<Track>) {
             if (b.leap == 0) tell(Event.Kind.LAND, b.who, b.x, b.y)
             return
         }
-        if (pressed && !b.caught && b.usesLeft > 0) {
-            if (act(b)) b.usesLeft-- else tell(Event.Kind.NOPE, b.who, b.x, b.y)
+        if (pressed && !b.caught) {
+            if (b.usesLeft > 0 && act(b)) b.usesLeft-- else {
+                b.nopeAt = tick
+                tell(Event.Kind.NOPE, b.who, b.x, b.y)
+            }
             if (b.leap > 0) return
         }
         if (way == 0) return
@@ -354,10 +361,12 @@ class World(val map: GameMap, private val tracks: List<Track>) {
 
     private fun takeLights() {
         for (b in bodies) for ((i, l) in map.lights.withIndex()) {
-            if (takenAt[i] >= 0 || !near(b.x, b.y, l.x, l.y, REACH)) continue
+            if (takenAt[i] >= 0 || b.matches == 0 || !near(b.x, b.y, l.x, l.y, REACH)) continue
             if (b.caught) {
+                if (!missed[i]) b.matches--
                 missed[i] = true
             } else {
+                b.matches--
                 takenAt[i] = tick
                 takenBy[i] = b.who
                 tell(Event.Kind.LIGHT, b.who, l.x, l.y)

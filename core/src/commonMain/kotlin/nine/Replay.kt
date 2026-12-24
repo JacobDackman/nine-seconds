@@ -2,10 +2,12 @@ package nine
 
 /**
  * A finished run, small enough for a QR code. Only what the players pressed is kept; the lanterns, the owls
- * and the score all come back by playing it again, so a score can't be made up.
+ * and the score all come back by playing it again, so a score can't be made up. [side] is the team at an event
+ * the crew played for, 1 or 2, or 0 for none.
  */
-class Replay(val map: Int, val crew: Int, val tracks: List<Track>) {
+class Replay(val map: Int, val crew: Int, val tracks: List<Track>, val side: Int = 0) {
     init {
+        require(side in 0..2)
         require(map in 0 until 256 && crew in 0 until (1 shl CREW_BITS) && tracks.size == Runner.entries.size)
     }
 
@@ -14,6 +16,7 @@ class Replay(val map: Int, val crew: Int, val tracks: List<Track>) {
         out.put(VERSION, 4)
         out.put(map, 8)
         out.put(crew, CREW_BITS)
+        out.put(side, 2)
         for (track in tracks) {
             var tick = 0
             while (tick < TURN_TICKS) {
@@ -54,6 +57,7 @@ class Replay(val map: Int, val crew: Int, val tracks: List<Track>) {
             require(bits.take(4) == VERSION)
             val map = bits.take(8)
             val crew = bits.take(CREW_BITS)
+            val side = bits.take(2)
             val tracks = Runner.entries.map {
                 Track().apply {
                     while (length < TURN_TICKS) {
@@ -64,7 +68,7 @@ class Replay(val map: Int, val crew: Int, val tracks: List<Track>) {
                     }
                 }
             }
-            return Replay(map, crew, tracks)
+            return Replay(map, crew, tracks, side)
         }
 
         private fun checksum(bytes: ByteArray) = bytes.fold(0x5A) { sum, b -> (sum * 31 + b) and 0xFF }.toByte()
