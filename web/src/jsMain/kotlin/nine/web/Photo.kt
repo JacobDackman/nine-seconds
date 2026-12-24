@@ -4,6 +4,7 @@ import nine.CIRCLE
 import nine.LIGHTS
 import nine.MAPS
 import nine.Runner
+import nine.World
 import org.w3c.dom.CENTER
 import org.w3c.dom.CanvasLineJoin
 import org.w3c.dom.CanvasTextAlign
@@ -35,8 +36,11 @@ fun photo(run: Entry, stage: Stage, code: HTMLCanvasElement?): HTMLCanvasElement
         repeat(70) { fillRect(random.nextDouble() * WIDE, random.nextDouble() * 420, 3.0, 3.0) }
 
         lineJoin = CanvasLineJoin.ROUND
-        title("${run.lights} of $LIGHTS", middle, 188.0, 170, GLOW, 30.0)
-        title(run.crew, middle, 268.0, 62, PAPER, 14.0)
+        title("${run.lights} of $LIGHTS", middle, 176.0, 170, GLOW, 30.0)
+        title(run.crew, middle, 250.0, 60, PAPER, 14.0)
+        font = "800 34px Figtree"
+        fillStyle = "#fff"
+        fillText(boast(run), middle, 312.0)
 
         val tile = (WIDE - 70.0) / map.width
         stage.exposure(this, (WIDE - map.width * tile) / 2, 345.0, tile, frame, reel.trails())
@@ -48,9 +52,9 @@ fun photo(run: Entry, stage: Stage, code: HTMLCanvasElement?): HTMLCanvasElement
         for (who in Runner.entries) {
             val x = first + who.ordinal * step
             at(x, bottom, 150.0) { runner(who.ordinal, CIRCLE / 8, 0.0, false) }
-            title(who.label, x, bottom + 52, 36, TINTS[who.ordinal], 10.0)
+            title(who.label, x, bottom + 54, 42, TINTS[who.ordinal], 11.0)
             val lit = frame.takenBy.indices.count { frame.takenAt[it] >= 0 && frame.takenBy[it] == who.ordinal }
-            for (k in 0 until lit) at(x + (k - (lit - 1) / 2.0) * 34, bottom + 88) {
+            for (k in 0 until lit) at(x + (k - (lit - 1) / 2.0) * 34, bottom + 92) {
                 inked(GLOW, 5.0) { oval(0.0, 0.0, 12.0) }
             }
         }
@@ -59,13 +63,27 @@ fun photo(run: Entry, stage: Stage, code: HTMLCanvasElement?): HTMLCanvasElement
             val side = code.width * maxOf(1, 262 / code.width).toDouble()
             drawImage(code, WIDE - 45 - side, HIGH - 62 - side, side, side)
         }
-        font = "700 30px Figtree"
+        font = "800 34px Figtree"
         fillStyle = INK
         textAlign = CanvasTextAlign.LEFT
         fillText("Nine Seconds, ${map.name}", 45.0, HIGH - 30.0)
         textAlign = CanvasTextAlign.RIGHT
-        fillText(if (code == null) "Can your crew beat it?" else "Scan it and beat us", WIDE - 45.0, HIGH - 30.0)
+        fillText("Can you beat it?", WIDE - 45.0, HIGH - 30.0)
     } }
+}
+
+/** The best thing to say about a run: whom somebody saved, or who lit the last lantern. */
+private fun boast(run: Entry): String {
+    val map = MAPS[run.replay.map]
+    val after = Runner.entries.map { World.play(map, run.replay.tracks.take(it.ordinal + 1)) }
+    for (who in Runner.entries.drop(1).reversed()) {
+        val saved = after[who.ordinal - 1].bodies.filter { it.caught && !after.last().bodies[it.who].caught && !after[who.ordinal].bodies[it.who].caught }
+        if (saved.isNotEmpty()) return "${who.label} saved ${saved.joinToString(" and ") { Runner.entries[it.who].label }} from the owl"
+    }
+    val end = after.last()
+    if (run.lights == 0) return "Nine lanterns, five runners, nine seconds"
+    val last = Runner.entries[end.takenBy[end.takenAt.indexOf(end.lastLight)]].label
+    return if (run.lights == LIGHTS) "$last lit the ninth with ${seconds(run.left)} s left" else "Nine lanterns, five runners, nine seconds"
 }
 
 private fun Pen.title(text: String, x: Double, y: Double, size: Int, color: String, edge: Double) {

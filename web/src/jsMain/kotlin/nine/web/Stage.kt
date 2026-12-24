@@ -1,6 +1,11 @@
 package nine.web
 
 import nine.CATCH_TICKS
+import nine.DECOY_TICKS
+import nine.FOG_TICKS
+import nine.LEAP_LENGTH
+import nine.cosine
+import nine.sine
 import nine.FOG_RADIUS
 import nine.GameMap
 import nine.LEAP_TICKS
@@ -38,9 +43,6 @@ private val ROOFS = listOf("#e3e6ee" to "#8e97b5", "#f9ecd2" to "#e0795a", "#e4f
 /** Ticks that a runner's name stays over a lantern in the replay. */
 private const val NAME_TICKS = 48
 
-/** Why the button did nothing, for each runner. */
-private val NOPES = listOf("No plate here", "No gap here", "No room to land", "No owl near", "No owl near")
-
 /** Draws a [Frame] on a canvas that fills the window, with the roofs inside [room]. */
 class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement) {
     private val pen = canvas.pen()
@@ -76,6 +78,10 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
     var works = false
         private set
 
+    /** The same, or at least it would do no harm. */
+    var can = false
+        private set
+
     /**
      * [me] is the runner being played, or -1. [time] in seconds moves what isn't part of the game.
      * [game] knows what the turns before came to: before a turn starts, their paths show, arrows point at the
@@ -86,7 +92,8 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
     fun draw(f: Frame, me: Int, time: Double, game: Game?, key: String?, names: Boolean = false, earlier: Frame? = null, part: Double = 1.0, best: Int = -1) {
         val ready = game?.phase == Game.Phase.READY
         val b = f.runners.getOrNull(me)
-        works = b != null && b.caughtAt < 0 && b.usesLeft > 0 && works(f, b)
+        can = b != null && b.caughtAt < 0 && b.usesLeft > 0 && f.aim.isNotEmpty() && (!f.asleep || b.who < Runner.MIST.ordinal)
+        works = can && (b!!.who != Runner.BOLT.ordinal || f.aim.any { overSky(f, it) })
         fit(f.map)
         lens(f, best.takeIf { earlier != null })
         pen.drawImage(sky, 0.0, 0.0, canvas.width.toDouble(), canvas.height.toDouble())
@@ -105,7 +112,8 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
                 for (c in game.catches) at(c.x.tiles, c.y.tiles - 0.5) { seen() }
             }
             if (game != null && (ready || game.phase == Game.Phase.PLAY)) promised(f, game.before)
-            overhead(f, me, time, key.takeIf { !ready })
+            if (game != null && game.phase == Game.Phase.PLAY) game.before?.let { changes(f, it, me) }
+            overhead(f, me, time, key.takeIf { !ready }, ready)
             if (f.asleep) finale(f, time)
         }
     }
@@ -185,27 +193,55 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
     }
 
     /** Over the runner being played: the matches they still have, or why the button did nothing. */
-    private fun Pen.overhead(f: Frame, me: Int, time: Double, key: String?) {
+    private fun Pen.overhead(f: Frame, me: Int, time: Double, key: String?, ready: Boolean) {
         val b = f.runners.getOrNull(me) ?: return
         if (b.leap > 0) return
         if (b.nopeAt >= 0 && f.tick - b.nopeAt < 50) {
-            val why = if (b.usesLeft == 0) "All used up" else NOPES[me]
-            at(b.x.tiles, b.y.tiles - 1.75) {
-                font = "700 0.4px Figtree"
-                textAlign = CanvasTextAlign.CENTER
-                val w = measureText(why).width + 0.5
-                inked(PAPER, 0.055) { box(-w / 2, -0.32, w, 0.6, 0.16) }
-                fillStyle = INK
-                fillText(why, 0.0, 0.12)
-            }
+            pill(b.x.tiles, b.y.tiles - 1.75, if (b.usesLeft == 0) "All used up" else nope(f, b), PAPER, INK)
         } else if (key != null && works && b.usesLeft == Runner.entries[me].uses) keycap(key, b.x.tiles, b.y.tiles - 1.75, time)
-        else if (b.caughtAt < 0 && b.seen == 0) for (k in 0 until b.matches) at(b.x.tiles + (k - (b.matches - 1) / 2.0) * 0.34, b.y.tiles - 1.3) { match() }
+        else if (b.caughtAt < 0 && b.seen == 0) for (k in 0 until b.matches) at(b.x.tiles + (k - (b.matches - 1) / 2.0) * 0.44, b.y.tiles - 1.3, if (ready) 1.5 else 1.35) { match() }
     }
 
-    private fun works(f: Frame, b: Frame.Runner) = when (Runner.entries[b.who]) {
-        Runner.BRICK, Runner.SPAN -> f.aim.isNotEmpty()
-        Runner.BOLT -> f.aim.any { overSky(f, it) }
-        Runner.MIST, Runner.JIG -> f.aim.isNotEmpty() && !f.asleep
+    private fun nope(f: Frame, b: Frame.Runner) = when (Runner.entries[b.who]) {
+        Runner.BRICK -> "No plate here"
+        Runner.SPAN -> "No gap here"
+        Runner.BOLT -> if (f.map.isSky((b.x + cosine(b.facing) * LEAP_LENGTH / TILE).floorDiv(TILE), (b.y + sine(b.facing) * LEAP_LENGTH / TILE).floorDiv(TILE))) "Too far to leap" else "No room to land"
+        else -> if (f.asleep) "The owls are asleep" else "Too far from an owl"
+    }
+
+    /** What the runner being played changes for those before: whom they save, and whose lantern they take. */
+    private fun Pen.changes(f: Frame, before: Frame, me: Int) {
+        for (b in f.runners) {
+            val age = f.safe(b, before) - SAVED_AFTER
+            if (age in 0..60) pill(b.x.tiles, b.y.tiles - 1.7 - age * 0.008, "Saved!", "#1f9d57", "#fff", big = true)
+        }
+        for ((i, l) in f.map.lights.withIndex()) {
+            val who = before.takenBy[i]
+            if (who >= 0 && f.takenBy[i] == me && f.tick - f.takenAt[i] < 70) pill(l.x.tiles, l.y.tiles - 1.35, "${Runner.entries[who].label} had this one", PAPER, INK)
+        }
+    }
+
+    /** A few words on a label, kept inside the picture. */
+    private fun Pen.pill(x: Double, y: Double, text: String, color: String, ink: String, big: Boolean = false) {
+        font = if (big) "0.5px 'Lilita One'" else "700 0.4px Figtree"
+        val w = measureText(text).width + 0.5
+        at(x.coerceIn(w / 2, map!!.width - w / 2), y) {
+            textAlign = CanvasTextAlign.CENTER
+            inked(color, 0.055) { box(-w / 2, -0.32, w, 0.62, 0.16) }
+            fillStyle = ink
+            fillText(text, 0.0, if (big) 0.16 else 0.12)
+        }
+    }
+
+    /** How much is left of something that won't last. */
+    private fun Pen.dial(left: Double, color: String, time: Double) {
+        if (left < 0.2 && time * 6 % 1 < 0.4) return
+        inked(PAPER, 0.06) { oval(0.0, 0.0, 0.27) }
+        fill(color) {
+            moveTo(0.0, 0.0)
+            arc(0.0, 0.0, 0.21, -PI / 2, -PI / 2 + 2 * PI * left)
+            closePath()
+        }
     }
 
     private fun Pen.keycap(label: String, x: Double, y: Double, time: Double) = at(x, y) {
@@ -228,7 +264,8 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         val b = f.runners.getOrNull(me) ?: return
         val here = Spot(b.x, b.y)
         val out = 0.95 + 0.14 * sin(time * 6)
-        for (k in 0..3) {
+        // Up is where the matches are.
+        for (k in 0..2) {
             val col = here.col + intArrayOf(1, 0, -1, 0)[k]
             val row = here.row + intArrayOf(0, 1, 0, -1)[k]
             if (f.map.isSky(col, row) || f.map.isWall(col, row)) continue
@@ -558,7 +595,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             else put(l.x.tiles, l.y.tiles + 0.2) { at(0.0, 0.0, LANTERN) { lantern(f.takenBy[i], f.missed[i], time + i, fresh) } }
         }
         for (w in f.weights) put(w.x.tiles, w.y.tiles + 0.2) { weight() }
-        for (d in f.decoys) put(d.x.tiles, d.y.tiles + 0.2) { at(0.0, 0.0, FIGURE) { decoy(time, d.left / 60.0) } }
+        for (d in f.decoys) things += d.y.tiles + 0.5 to { at(d.x.tiles, d.y.tiles + 0.2) { at(0.0, 0.0, FIGURE) { decoy(time, d.left / 60.0) } } }
         for (b in f.runners) put(way(earlier?.runners?.get(b.who)?.x, b.x, part), way(earlier?.runners?.get(b.who)?.y, b.y, part) + 0.22) {
             val out = b.caughtAt >= 0
             val air = when {
@@ -621,7 +658,11 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
     private fun Pen.gate(c: Int, r: Int, pair: Int, open: Boolean, m: GameMap) = at(c + 0.5, r + 0.5) {
         val upright = m.isWall(c, r - 1) || m.isWall(c, r + 1) || m.isSky(c, r - 1) || m.gateAt(c, r - 1) >= 0
         if (open) {
-            inked(PAIRS[pair], 0.04) { if (upright) box(-0.09, -0.5, 0.18, 1.0, 0.05) else box(-0.5, -0.09, 1.0, 0.18, 0.05) }
+            // Sunk into the floor: only its two posts still show.
+            globalAlpha = 0.4
+            line(PAIRS[pair], 0.07) { if (upright) seg(0.0, -0.35, 0.0, 0.35) else seg(-0.35, 0.0, 0.35, 0.0) }
+            globalAlpha = 1.0
+            for (side in intArrayOf(-1, 1)) inked(PAIRS[pair], 0.045) { if (upright) box(-0.13, side * 0.46 - 0.12, 0.26, 0.22, 0.05) else box(side * 0.46 - 0.11, -0.14, 0.22, 0.26, 0.05) }
             return@at
         }
         if (upright) {
@@ -647,7 +688,9 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
                 }
             }
             globalAlpha = 1.0
+            at(p.x.tiles, p.y.tiles) { dial(p.left.toDouble() / FOG_TICKS, TINTS[Runner.MIST.ordinal], time) }
         }
+        for (d in f.decoys) at(d.x.tiles, d.y.tiles - 1.15) { dial(d.left.toDouble() / DECOY_TICKS, TINTS[Runner.JIG.ordinal], time) }
     }
 }
 

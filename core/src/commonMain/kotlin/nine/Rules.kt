@@ -38,7 +38,7 @@ enum class Runner(val label: String, val uses: Int) {
 
 const val LEAP_TICKS = 20
 const val LEAP_LENGTH = 3 * TILE
-const val FOG_TICKS = 3 * TICKS_PER_SECOND
+const val FOG_TICKS = 4 * TICKS_PER_SECOND
 const val FOG_RADIUS = 1900
-const val DECOY_TICKS = 5 * TICKS_PER_SECOND / 2
+const val DECOY_TICKS = 4 * TICKS_PER_SECOND
 const val DECOY_RANGE = 8 * TILE

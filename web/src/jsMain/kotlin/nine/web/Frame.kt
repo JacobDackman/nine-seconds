@@ -3,6 +3,9 @@ package nine.web
 import nine.Body
 import nine.World
 
+/** This many ticks after the moment they were caught last time, a runner counts as saved. */
+const val SAVED_AFTER = 12
+
 /** Everything the picture needs from one tick, so that a run can be shown forwards and backwards. */
 class Frame(world: World) {
     class Runner(b: Body) {
@@ -38,6 +41,12 @@ class Frame(world: World) {
     /** For each lookout, the edge of what it sees, as corners in tiles. */
     val views = world.map.lookouts.indices.map { world.view(it) }
     val events = world.events.toList()
+
+    /** For a runner whom the owls caught in the run [before] this one, but not now: the ticks since then. Otherwise -1. */
+    fun safe(b: Runner, before: Frame): Int {
+        val then = before.runners.getOrNull(b.who)?.caughtAt ?: -1
+        return if (then < 0 || b.caughtAt >= 0 || tick <= then) -1 else tick - then
+    }
 
     /** What the last runner's button would do now. */
     val aim = world.aim(world.bodies.last())

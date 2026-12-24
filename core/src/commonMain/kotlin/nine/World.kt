@@ -115,7 +115,10 @@ class World(val map: GameMap, private val tracks: List<Track>) {
             return
         }
         if (pressed && !b.caught) {
-            if (b.usesLeft > 0 && act(b)) b.usesLeft-- else {
+            if (b.usesLeft > 0 && act(b)) {
+                b.usesLeft--
+                b.nopeAt = -1
+            } else {
                 b.nopeAt = tick
                 tell(Event.Kind.NOPE, b.who, b.x, b.y)
             }

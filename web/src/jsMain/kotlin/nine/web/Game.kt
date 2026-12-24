@@ -48,6 +48,9 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
     var before: Frame? = null
         private set
 
+    /** How the turn just played ended. */
+    val after get() = reel.last
+
     /** What the last turn changed about that. */
     var news = News()
         private set
@@ -57,9 +60,16 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
         private set
     private var held = 0
 
-    /** How far the button has been held down for a redo, from 0 to 1. */
+    /** On a gamepad: how far the button has been held down for a redo, from 0 to 1. */
     val redoing get() = held.toDouble() / HOLD_TICKS
     val mayRedo get() = redos > 0 && !news.all && (phase == Phase.REWIND || (phase == Phase.READY && me > 0))
+
+    /** All five have run and one turn may still be taken again: time to think. */
+    val lastWord get() = phase == Phase.REWIND && !warmUp && me == Runner.entries.lastIndex && mayRedo
+
+    /** Somebody pressed the button although only moving starts the clock. */
+    var nudge = 0
+        private set
 
     /** The warm-up is done: its last turn stays as it ended, for a moment. */
     val over get() = warmUp && me == reel.map.starts.lastIndex && (phase == Phase.REWIND || phase == Phase.END)
@@ -81,7 +91,7 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
     /** While time is slow, runners are on their way from the frame before: this far, from 0 to 1. */
     val part get() = if (slow) (step + 1.0) / SLOW else 1.0
     val earlier get() = reel.earlier
-    private var after = 0
+    private var lingered = 0
 
     /** Nothing left to do for this runner, so time may fly. But nobody gets caught in a blur. */
     val hurry: Boolean
@@ -96,9 +106,10 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
     fun tick() {
         since++
         // Whoever has read enough moves on by moving.
-        val eager = input.way > 0 && !ran
+        val eager = (input.way > 0 && !ran) || (input.pressed && input.kind != Input.Kind.PAD)
         ran = input.way > 0
-        if (mayRedo) {
+        if (nudge > 0) nudge--
+        if (mayRedo && input.kind == Input.Kind.PAD) {
             held = if (input.button && (held > 0 || input.pressed)) held + 1 else 0
             if (held >= HOLD_TICKS) return redo()
         }
@@ -107,16 +118,17 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
                 enter(Phase.PLAY)
                 still = 0
                 play()
-            }
+            } else if (input.pressed) nudge = NUDGE_TICKS
             Phase.PLAY -> play()
             Phase.REWIND -> {
                 // Slow at both ends, fast in between.
                 val t = minOf(1.0, since.toDouble() / REWIND_TICKS)
                 if (!over) reel.windTo((length * (1 - t * t * (3 - 2 * t))).toInt())
-                if ((since >= READ_TICKS + (if (news.out) MORE_TICKS else 0) || (eager && since > REWIND_TICKS)) && held == 0) next()
+                val read = if (lastWord) LAST_WORD_TICKS else if (news.out) READ_TICKS + MORE_TICKS else READ_TICKS
+                if ((since >= read || (eager && since > REWIND_TICKS)) && held == 0) next()
             }
             Phase.SHOW -> if (reel.done) {
-                if (++after > LINGER) enter(Phase.END)
+                if (++lingered > LINGER) enter(Phase.END)
             } else {
                 step = (step + 1) % if (slow) SLOW else 1
                 if (step == 0) advance()
@@ -130,7 +142,8 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
         reel.tracks.last().add(input.way, input.button)
         advance()
         // The warm-up doesn't keep anybody waiting.
-        val finished = warmUp && (frame.takenAt.none { it < 0 } || frame.runners.last().matches == 0)
+        val finished = warmUp && (frame.takenAt.none { it < 0 } ||
+            (frame.runners.last().matches == 0 && frame.tick > (before?.takenAt?.max() ?: 0) + 1))
         if (finished) spare++
         if (!reel.done && spare < WARM_LINGER) return
         spare = 0
@@ -145,6 +158,14 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
     private fun advance() {
         reel.advance()
         sound.hear(reel.frame)
+        if (phase == Phase.PLAY && before != null && frame.runners.any { frame.safe(it, before!!) == SAVED_AFTER }) sound.saved()
+    }
+
+    /** Straight to the score. */
+    fun skip() {
+        if (phase != Phase.SHOW) return
+        while (!reel.done) reel.advance()
+        enter(Phase.END)
     }
 
     private fun next() {
@@ -168,7 +189,8 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
     }
 
     /** Forgets the last turn that was run and lets the same runner have it again. */
-    private fun redo() {
+    fun redo() {
+        if (!mayRedo) return
         redos--
         if (phase == Phase.READY) me--
         reel = Reel(reel.map, reel.tracks.take(me) + Track())
@@ -192,6 +214,8 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
 
         /** Long enough to read what comes next. */
         const val READ_TICKS = 5 * TICKS_PER_SECOND / 2
+        const val LAST_WORD_TICKS = 8 * TICKS_PER_SECOND
+        const val NUDGE_TICKS = 30
         const val MORE_TICKS = 3 * TICKS_PER_SECOND / 2
 
         /** Ticks that time stays slow after somebody was caught. */
@@ -223,5 +247,10 @@ class News(private val before: Frame? = null, private val now: Frame? = null) {
     val cost = out && now!!.runners.last().matches < MATCHES
     val saved = changed(caught = false)
     val lost = changed(caught = true)
+
+    /** Saved for a moment, and then caught after all. */
+    val again = if (before == null || now == null) emptyList() else before.runners.filter { b ->
+        b.caughtAt >= 0 && now.runners[b.who].caughtAt > b.caughtAt + SAVED_AFTER
+    }.map { Runner.entries[it.who].label }
     val all = now?.takenAt?.count { it >= 0 } == LIGHTS
 }

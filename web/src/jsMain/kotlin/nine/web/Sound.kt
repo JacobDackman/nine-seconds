@@ -131,6 +131,11 @@ class Sound {
         slide(1500.0, 240.0, 0.5, 0.12, 0.6, "sawtooth")
     }
 
+    /** Somebody was kept from the owls. */
+    fun saved() {
+        for ((i, n) in listOf(77, 81, 84).withIndex()) note(n, 0.35, 0.2, "triangle", at = i * 0.06, hall = true, bell = true)
+    }
+
     fun ready() = note(76, 0.14, 0.16, "triangle", hall = true)
 
     /** The last word on a run. */

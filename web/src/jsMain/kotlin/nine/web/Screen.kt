@@ -23,8 +23,8 @@ private val POWERS = mapOf(
     Runner.BRICK to "Leaves a brick on a plate, so its gate stays open.",
     Runner.SPAN to "Lays a bridge over a gap, for everyone.",
     Runner.BOLT to "Leaps over gaps.",
-    Runner.MIST to "Makes fog. Owls can’t see through it.",
-    Runner.JIG to "Leaves a dancing dummy. Owls can’t look away.",
+    Runner.MIST to "Makes fog. For 4 seconds, no owl sees through it.",
+    Runner.JIG to "Leaves a dancing dummy. For 4 seconds, no owl looks away.",
 )
 
 /** What the button does, in a word. */
@@ -66,7 +66,8 @@ class Screen(private val app: App) {
         var held = 0
         find("logo").addEventListener("pointerdown", { held = window.setTimeout({ staff.open() }, LONG_PRESS) })
         for (end in listOf("pointerup", "pointerleave", "pointercancel")) find("logo").addEventListener(end, { window.clearTimeout(held) })
-        click("skip") { app.begin() }
+        click("skip") { if (app.game?.warmUp == true) app.begin() else app.game?.skip() }
+        click("redo") { app.game?.redo() }
         click("rename") { app.rename() }
         click("perfect") { app.showPerfect() }
         click("before") { app.pick(app.map - 1) }
@@ -83,6 +84,7 @@ class Screen(private val app: App) {
             if (e.target is HTMLInputElement) return@addEventListener
             when (e.code) {
                 "Escape" -> if (app.halted) staff.close() else leave()
+                "KeyR" -> app.game?.redo()
                 "KeyM" -> app.sound.muted = !app.sound.muted
                 "F2" -> if (app.halted) staff.close() else staff.open()
             }
@@ -161,22 +163,41 @@ class Screen(private val app: App) {
         if (on) {
             val next = if (game.warmUp && !game.over) Runner.SPAN else Runner.entries.getOrNull(game.me + 1).takeIf { !game.over }
             val me = Runner.entries[game.me].label
-            say("call-next", if (game.over) "You were both of them!" else if (game.news.out && !game.warmUp) "The owls saw $me!" else if (next == null) "Now all five at once!" else if (game.warmUp) "Back in time!" else "Next: ${next.label}")
+            val lit = app.frame.map.lights.indices.count { game.after.takenAt[it] >= 0 }
+            say("call-next", when {
+                game.over -> "You were both of them!"
+                game.warmUp -> "Back in time!"
+                game.news.out -> "An owl saw $me!"
+                game.lastWord -> "$lit of $LIGHTS"
+                next == null -> "Now all five at once!"
+                else -> "Next: ${next.label}"
+            })
             say("call-news", when {
                 game.over -> "Now five runners, nine lanterns, nine seconds."
                 game.warmUp -> "$me does it all again. Now you are ${next!!.label}."
-                game.news.out -> listOfNotNull("$me’s lanterns went out.".takeIf { game.news.cost }, if (next == null) null else "A later runner can still save $me.").joinToString(" ")
-                game.news.saved.isNotEmpty() -> "You saved ${names(game.news.saved)} from the owls!"
-                game.news.lost.isNotEmpty() -> "This time the owls saw ${names(game.news.lost)}."
+                game.news.cost -> "$me’s lanterns went out. Stay out of the light, even when you are done."
+                game.news.out -> "Stay out of the light, even when you are done."
+                game.news.lost.isNotEmpty() -> "But this time an owl saw ${names(game.news.lost)}."
+                game.news.again.isNotEmpty() -> "${names(game.news.again)} got a little further. Then an owl saw them after all."
+                game.news.saved.isNotEmpty() -> "You saved ${names(game.news.saved)} from the owl!"
                 next == null -> "Everybody watch."
                 else -> "$me will do all of that again beside you."
             })
-            say("call-pass", if (next == null || game.warmUp) "" else if (game.news.out) "Next: ${next.label}" else "Let the next person play, or keep going.")
+            say("call-pass", when {
+                game.warmUp -> ""
+                game.lastWord -> "$lit of $LIGHTS are lit. Take one turn again, or watch all five at once.".takeIf { game.news.out } ?: "Take one turn again, or watch all five at once."
+                next == null -> ""
+                game.news.out -> "A later runner can still save $me. Next: ${next.label}"
+                game.me == 0 -> "Playing with friends? Swap now."
+                else -> ""
+            })
         }
         find("redo").hidden = !game.mayRedo
         if (game.mayRedo) {
             val again = Runner.entries[if (on) game.me else game.me - 1].label
-            say("redo-text", (if (app.input.kind == Input.Kind.KEYS) "Hold Space" else if (app.input.kind == Input.Kind.PAD) "Hold a button" else "Hold your right thumb down") + " to take $again’s turn again. Once a game.")
+            val pad = app.input.kind == Input.Kind.PAD
+            say("redo-text", if (pad) "Hold a button to redo $again’s turn" else "Redo $again’s turn")
+            find("redo-key").hidden = app.input.kind != Input.Kind.KEYS
             find("redo").style.setProperty("--held", "${(game.redoing * 100).toInt()}%")
         }
     }
@@ -188,7 +209,7 @@ class Screen(private val app: App) {
         changed("card", game.me to game.warmUp) {
             root.style.setProperty("--me", TINTS[game.me])
             say("who", r.label)
-            say("power", if (game.warmUp && game.me == 0) "" else POWERS.getValue(r))
+            say("power", if (game.warmUp && game.me == 0) "Two matches, two lanterns." else POWERS.getValue(r))
             bust(find("portrait") as HTMLCanvasElement, game.me)
         }
         val left = game.frame.runners[game.me].usesLeft
@@ -202,7 +223,9 @@ class Screen(private val app: App) {
         find("uses").classList.toggle("spent", left == 0)
         say("act-what", DEEDS[game.me])
         say("act-left", "× $left")
+        find("act").classList.toggle("can", stage.can)
         find("act").classList.toggle("on", stage.works)
+        find("hint").classList.toggle("nudge", game.nudge > 0)
         say("hint", if (game.phase != Game.Phase.READY) "" else if (game.me > 0 || !game.warmUp) "Move to start the clock" else when (app.input.kind) {
             Input.Kind.KEYS -> "Run with the arrow keys"
             Input.Kind.PAD -> "Run with the stick"
@@ -222,7 +245,7 @@ class Screen(private val app: App) {
             for (e in best) add(find("board"), "li").also { li ->
                 add(li, "b").textContent = e.crew
                 add(li, "span").textContent = "${e.lights} of $LIGHTS"
-                add(li, "small").textContent = "${seconds(e.left)} s left"
+                add(li, "small").textContent = if (e.lights == LIGHTS) "${seconds(e.left)} s left" else ""
             }
         }
         tally(1)
@@ -257,7 +280,7 @@ class Screen(private val app: App) {
         say("banner-crew", if (app.perfect) "A perfect run" else run.crew)
         say("banner-score", "${run.lights} of $LIGHTS")
         say("banner-dare", when {
-            app.perfect -> "Found by our solver."
+            app.perfect -> "Every rooftop can be done."
             app.guest != null -> "Can your crew beat it?"
             else -> "Best run here."
         })
@@ -283,10 +306,10 @@ class Screen(private val app: App) {
                 when {
                     goal == null -> null
                     goal.crew == e.crew -> if (e.beats(goal)) "Better than your last run!" else "Your last run was better."
-                    e.beats(goal) -> "You beat ${goal.crew}!"
-                    else -> "${goal.crew} still lead with ${goal.lights}" + if (goal.lights == e.lights) " and ${seconds(goal.left)} s left." else "."
+                    e.beats(goal) -> if (e.lights == goal.lights) "You were faster than ${goal.crew}!" else "You beat ${goal.crew}!"
+                    else -> "${goal.crew} still lead with ${goal.lights}" + if (goal.lights == e.lights) ", only faster." else "."
                 },
-                if (rank == 1) "Best run here today." else "Number $rank here today.",
+                if (rank == 1) "Best run on ${MAPS[e.replay.map].name} today." else "Number $rank on ${MAPS[e.replay.map].name} today.",
                 if (e.lights == LIGHTS) "${seconds(e.left)} s left on the clock." else null,
                 if (caught.isEmpty()) null else "Caught: ${names(caught)}.",
             ).joinToString(" "))

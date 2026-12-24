@@ -54,6 +54,9 @@ class App {
     /** The name of whoever is playing. They keep it from game to game. */
     private var crew = 0
 
+    /** Whoever is here has played to the end, so they need no warm-up and keep their name. */
+    private var known = false
+
     /** What the game being played has to beat. */
     var target: Entry? = null
         private set
@@ -95,11 +98,9 @@ class App {
             pause = 0
             return
         }
-        // Whoever just played knows how it works.
-        val knows = place == Place.END
         sound.ready()
         place = Place.GAME
-        if (knows) begin() else {
+        if (known) begin() else {
             crew = Random.nextInt(Crews.COUNT)
             game = Game(null, 0, 0, input, sound)
         }
@@ -126,6 +127,7 @@ class App {
     /** Back to the title. [fresh] if whoever played has gone, so the next one gets the rooftop of the day. */
     fun home(fresh: Boolean = false) {
         game = null
+        if (fresh) known = false
         if (fresh || day != Board.today()) {
             day = Board.today()
             guest = null
@@ -156,7 +158,10 @@ class App {
     fun tick() {
         input.read()
         if (halted) return
-        if (result != null && place != Place.END && ++resultAge > KEEP_SECONDS * TICKS_PER_SECOND) result = null
+        if (result != null && place != Place.END && ++resultAge > KEEP_SECONDS * TICKS_PER_SECOND) {
+            result = null
+            if (place == Place.TITLE || place == Place.WATCH) known = false
+        }
         when (place) {
             Place.TITLE, Place.WATCH -> {
                 val turn = steer()
@@ -189,6 +194,7 @@ class App {
         } else if (g.phase == Game.Phase.END) {
             result = board.add(g.replay)
             resultAge = 0
+            known = true
             sound.end(result!!.lights)
             place = Place.END
             pause = 0
