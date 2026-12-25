@@ -71,9 +71,10 @@ private fun people(maps: List<Int>) = each(maps) { m ->
 }.forEach(::println)
 
 private fun needs(seconds: Int, maps: List<Int>) {
-    val found = each(maps.flatMap { m -> WITHOUT.map { m to it } }) { (m, r) ->
-        Triple(m, r, Solver(MAPS[m], idle = r).solve(seconds * 1000L, first = true).lights)
-    }
+    val found = each(maps.flatMap { m -> WITHOUT.flatMap { r -> List(STARTS) { Triple(m, r, it) } } }) { (m, r, seed) ->
+        (m to r) to Solver(MAPS[m], seed, idle = r).solve(seconds * 1000L, first = true).lights
+    }.groupBy({ it.first }, { it.second }).map { (k, n) -> Triple(k.first, k.second, n.max()) }
+    println("The most lanterns found in $STARTS searches of $seconds s. A dash is all nine.")
     for (m in maps) println("%-16s ".format(MAPS[m].name) + told(found.filter { it.first == m }))
 }
 

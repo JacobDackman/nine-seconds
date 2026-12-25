@@ -2,7 +2,8 @@
 
 ![Nine Seconds, and a run as the picture that players take home](web/src/jsMain/resources/card.jpg)
 
-A booth game about being your own team. Nine lanterns, nine seconds, five runners, and all of them are you.
+In esports, the plays people remember take five players and a few seconds. This is a booth game that lets one fan be
+all five. Nine lanterns, nine seconds, five runners, and every one of them is you.
 
 You play Brick for nine seconds. Then time winds back and you play Span, while Brick does it all again beside you.
 Then Bolt, Mist and Jig, until five of your own runs share the same nine seconds: one holds the gate that another
@@ -15,16 +16,21 @@ Made for *Sky's the Limit 2026* by Cloud9 and JetBrains, category Event Mini Gam
 ## Why a booth would want it
 
 - **A crew takes about two minutes.** One person can play all five runners, or five friends take one each.
-- **Nobody has to explain it.** A warm-up of about ten seconds teaches the whole idea by playing it.
+- **It teaches by playing.** A warm-up of two short turns shows the rewind and the button on a tiny roof. Every new crew
+  then begins on the gentlest rooftop.
 - **It draws a crowd.** While nobody plays, the title shows a run being built up from one runner to five.
 - **People take it home.** The score screen has a picture of the run, drawn as light trails, the same as a short video clip, and a QR code. The code
   holds the run itself, every step of it, so a phone can replay it and try to beat it. There is no server and no
   account, and nothing about the player is collected.
 - **It survives bad Wi-Fi.** After the first visit the page works without a network.
-- **Fans can pick a side.** Name two teams and every lantern counts for one of them, all day.
+- **Fans can pick a side.** Name the two teams on the main stage, and every lantern lit at the booth counts for one of
+  them. The board shows who is ahead all day.
 
-Booth staff press `F2`, or hold the logo for a second, to pin a rooftop, name the board, set up two teams, save all
-runs as a table or empty the board.
+On the title, booth staff press `F2` or hold the logo for a second. There they pin a rooftop or have another one every
+day, name the board, set up the two teams, save all runs as a table, or empty the board (which saves the table first).
+
+**For a prize**, the table has the code of every run. The link that the winner scanned ends in the same code, so a
+phone with the run on it shows who took it home. It is a claim ticket, not a lock: a code can be passed on.
 
 ## How it is built
 
@@ -37,11 +43,12 @@ Kotlin Multiplatform, no game engine and no libraries beyond Kotlin's own.
 | `lab` | A solver and simulated beginners for the desktop, sharing `core` with the page. |
 
 - **A run is its inputs.** Five runs of nine seconds come to a few hundred letters: `Replay.kt` packs them for a
-  QR code and a link. Scores are never stored or trusted. They come from playing the run again.
+  QR code and a link. The score isn't in the code: it is counted by playing the run again, so nobody can type one in.
 - **No rooftop ships that can't be won.** `lab prove` searches for a perfect run on each and writes it to `Proofs.kt`,
   and a test replays all nine. "See a perfect run" in the game shows them.
-- **Powers have to matter.** `lab needs` tries to win every rooftop without each runner's power, which is how the
-  rooftops were redrawn until most of them need the team.
+- **Powers have to matter.** `lab needs` tries to win every rooftop without each runner's power. The rooftops were redrawn
+  until the search found no win on seven of the nine without some runner, and none on the last without any of the five.
+  Its results are in [docs/solver.txt](docs/solver.txt).
 - **The band is the team.** Every runner is an instrument that plays while they run. With each turn the tune fills up.
 - **Everybody can read it.** The owls' light has stripes as well as color, every runner has a shape of their own, and
   the page respects reduced motion.

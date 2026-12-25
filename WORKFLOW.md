@@ -20,30 +20,43 @@ idea mcpServer --port=64342 --invocation-mode=direct --project=nine
 
 The agent wrote files directly and then asked the IDE what it thought of them. A compiler says whether code runs. The
 IDE says what is left over: a parameter nobody reads, a `!!` on something that can't be null, an import nothing uses any
-more. It answered who calls what before something was moved, and renamed things in all places at once. The calls are in
-[docs/intellij-calls.jsonl](docs/intellij-calls.jsonl), the failed ones too. The project opens in IntelliJ with its
+more. It showed who calls a function before its name was changed, and changed the name in all places at once. The calls are in
+[docs/intellij-calls.jsonl](docs/intellij-calls.jsonl), the failed ones too. (Answers in the first part of that log are
+cut after 600 characters. Later ones are whole.) The project opens in IntelliJ with its
 run configurations, which are in `.idea`.
 
 ![The same project in the IDE's window, on a pretend screen: who calls `bestMoment`, a name the IDE gave it a few minutes before, and all 20 tests passing.](docs/intellij.png)
 
 **What to know if you try this.** When files change behind the IDE's back, its answers can be about the past. After one
 large change it reported 17 errors in code that compiled. A build through the IDE made it read the files again,
-and all 17 were gone. So: edit, build *in the IDE*, then inspect. And it can be wrong: it wanted a variable to be a
-constant that a listener changes.
+and all 17 were gone. So: edit, build *in the IDE*, then inspect. A window opened on the same project can also leave the
+windowless IDE without its modules. Then it finds no problems, because it looked at no files: read `notAnalyzedReason`
+before believing a clean report. And it can be wrong: it wanted a variable to be a constant that a listener changes.
 
 ## 2. A solver that asks unkind questions
 
 The rules use whole numbers only, so a run is the same on every machine and can be stored as its inputs. That made a
-solver cheap: about 38,000 tries per rooftop until five runners light all nine lanterns without being caught.
+solver cheap: it tries tens of thousands of runs per rooftop and keeps the best one in which five runners light all nine
+lanterns without being caught. How many tries each took is in [docs/solver.txt](docs/solver.txt).
 
 It then answered a question nobody likes to ask of their own level design: *does it need the team at all?* `lab needs`
 tries to win each rooftop with one power taken away. On the first rooftops the answer was often no. They were
 redrawn, and the rules changed: a runner who is caught now loses their lanterns until a later runner saves them.
-Now seven of the nine can't be won without at least one particular runner. The solver also says that Bolt and Mist
-are never the one who is missing: for something that plays this precisely they save time, not the run.
+
+**Then the solver was wrong, and we believed it.** It said that two of the five, Bolt and Mist, are never needed, and an
+early version of this page explained why that was fine. An independent auditor, another AI with a fresh head and the
+whole repository, looked at the nine winning runs and saw something simpler: Bolt never once presses his button. The path
+planner only let him leap when that beat the best way it knew, and the best way it knew already contained the leap. So he
+always stood at the edge and walked off. One comparison was wrong. With it fixed, three rooftops were redrawn around islands that only Bolt
+reaches and a catwalk that only fog hides.
+
+Now the search finds no win on seven of the nine rooftops without some particular runner, each of the five is
+that runner somewhere, and the last rooftop takes them all. "Finds no win" is not a proof that there is none, but on that rooftop all
+four searches with everybody won, and none did with anybody missing. A test plays its winning run five more times, each time with one
+button left alone, and expects it to fall apart.
 
 Every rooftop has its winning run in the code, and a test plays all nine again. When a rule changes, old proofs
-fail, and a rooftop can't ship until it is proven again. That happened five times.
+fail, and a rooftop can't ship until it is proven again. That happened six times.
 
 ## 3. Everything passed, and nobody understood it
 
@@ -67,7 +80,7 @@ so that they can test it honestly.
 
 Explaining the game to a tester ruins the tester. So every round used two new AI players, one at a desktop and one on
 a phone, with a screen, buttons and no explanation. They played, thought aloud, and graded from 1 to 5.
-Everything on their lists was dealt with before the next pair came.
+What tripped them up was fixed before the next pair came.
 
 | | Understood it | Fun | Looks | Would play again | Would share it |
 |---|---|---|---|---|---|
