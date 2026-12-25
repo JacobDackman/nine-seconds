@@ -1,6 +1,7 @@
 # How Nine Seconds was made
 
-One AI agent, one IDE without a window, one person who tells the truth, and a row of players who had never seen the game.
+One AI agent, one IDE without a window, one person who tells the truth, and a row of players who had never seen the
+game.
 
 | Who | What they did |
 |---|---|
@@ -19,11 +20,11 @@ idea mcpServer --port=64342 --invocation-mode=direct --project=nine
 ```
 
 The agent wrote files directly and then asked the IDE what it thought of them. A compiler says whether code runs. The
-IDE says what is left over: a parameter nobody reads, a `!!` on something that can't be null, an import nothing uses any
-more. It showed who calls a function before its name was changed, and changed the name in all places at once. The calls are in
-[docs/intellij-calls.jsonl](docs/intellij-calls.jsonl), the failed ones too. (Answers in the first part of that log are
-cut after 600 characters. Later ones are whole.) The project opens in IntelliJ with its
-run configurations, which are in `.idea`.
+IDE says what is left over: a parameter nobody reads, a `!!` on something that can't be null, an import nothing uses
+any more. It showed who calls a function before its name was changed, and changed the name in all places at once. The
+calls are in [docs/intellij-calls.jsonl](docs/intellij-calls.jsonl), the failed ones too. (Answers in the first part
+of that log are cut after 600 characters. Later ones are whole.) The project opens in IntelliJ with its run
+configurations, which are in `.idea`.
 
 ![The same project in the IDE's window, on a pretend screen: who calls `bestMoment`, a name the IDE gave it a few minutes before, and all 20 tests passing.](docs/intellij.png)
 
@@ -36,19 +37,19 @@ before believing a clean report. And it can be wrong: it wanted a variable to be
 ## 2. A solver that asks unkind questions
 
 The rules use whole numbers only, so a run is the same on every machine and can be stored as its inputs. That made a
-solver cheap: it plays about 400 whole runs a second on one processor core and keeps the best one in which five runners light all nine
-lanterns without being caught. How each search went is in [docs/solver.txt](docs/solver.txt).
+solver cheap: it plays about 400 whole runs a second on one processor core and keeps the best one in which five
+runners light all nine lanterns without being caught. How each search went is in [docs/solver.txt](docs/solver.txt).
 
 It then answered a question nobody likes to ask of their own level design: *does it need the team at all?* `lab needs`
 tries to win each rooftop with one power taken away. On the first rooftops the answer was often no. They were
 redrawn, and the rules changed: a runner who is caught now loses their lanterns until a later runner saves them.
 
-**Then the solver was wrong, and we believed it.** It said that two of the five, Bolt and Mist, are never needed, and an
-early version of this page explained why that was fine. An independent auditor, another AI with a fresh head and the
-whole repository, looked at the nine winning runs and saw something simpler: Bolt never once presses his button. The path
-planner only let him leap when that beat the best way it knew, and the best way it knew already contained the leap. So he
-always stood at the edge and walked off. One comparison was wrong. With it fixed, three rooftops were redrawn around islands that only Bolt
-reaches and a catwalk that only fog hides.
+**Then the solver was wrong, and we believed it.** It said that two of the five, Bolt and Mist, are never needed, and
+an early version of this page explained why that was fine. An independent auditor, another AI with a fresh head and
+the whole repository, looked at the nine winning runs and saw something simpler: Bolt never once presses his button.
+The path planner only let him leap when that beat the best way it knew, and the best way it knew already contained the
+leap. So he always stood at the edge and walked off. One comparison was wrong. With it fixed, three rooftops were
+redrawn around islands that only Bolt reaches and a catwalk that only fog hides.
 
 Now the search finds no win on seven of the nine rooftops without some particular runner: Span on six, Mist on two, and
 Bolt, the one it had grounded, on three. It also corrected us once more. For a few hours this page said that the last
@@ -60,8 +61,8 @@ fail, and a rooftop can't ship until it is proven again. That happened six times
 
 ## 3. Everything passed, and nobody understood it
 
-Less than an hour after the first commit there was a full game: rules, sound, scores, QR codes, tests. Then the person played it, and said they
-didn't understand how to play or what the goal was.
+Less than an hour after the first commit there was a full game: rules, sound, scores, QR codes, tests. Then the person
+played it, and said they didn't understand how to play or what the goal was.
 
 They were right, and no test could have said it. The title explained the game in three pictures with captions, and
 it then dropped the player on a full rooftop with an instruction line. The agent knew the rules, so to the agent the
@@ -72,9 +73,9 @@ explanation was clear.
 *Above: before. Below: after.*
 
 The captions went. The title now plays the idea: one runner, then two, then five, all in the same nine seconds. The
-first ten seconds are a warm-up with two lanterns on each side of a gap that one runner can't manage. Time winds
-back, and the second runner crosses while the first does it all again. The person hasn't been told a word about the new version,
-so that they can test it honestly.
+first ten seconds are a warm-up with two lanterns on each side of a gap that one runner can't manage. Time winds back,
+and the second runner crosses while the first does it all again. The person hasn't been told a word about the new
+version, so that they can test it honestly.
 
 ## 4. Players who know nothing
 
