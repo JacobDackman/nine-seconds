@@ -148,10 +148,12 @@ class Input {
             way = to
             age = 0
         }
+        // Let go and pressed again since the last reading: first the one, then on the next tick the other.
+        val twice = tapped && before
         // A tap shorter than a tick still counts.
-        if (tapped) button = true
-        pressed = tapped || (button && !before)
-        tapped = false
+        if (tapped) button = !twice
+        pressed = button && !before
+        tapped = twice
     }
 
     /** The nearest way, but a stick between two of them stays with the one it had. That keeps runs short too. */
