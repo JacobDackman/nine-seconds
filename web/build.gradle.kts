@@ -22,3 +22,9 @@ tasks.register<Sync>("site") {
     from("src/jsMain/resources")
     into(layout.buildDirectory.dir("site"))
 }
+
+/** Plays the page in a real browser. Needs Node and Playwright, which are not part of this build. */
+tasks.register<Exec>("booth") {
+    dependsOn("site")
+    commandLine("node", "check/booth.cjs")
+}

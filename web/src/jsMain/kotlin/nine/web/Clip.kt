@@ -55,7 +55,9 @@ class Clip private constructor(private val poster: Poster, private val lights: I
         drawn = time
         val now = ((time - began) * TICKS_PER_SECOND).toInt()
         while (tick < poster.length && tick < now) {
-            band?.hear(poster.at(++tick))
+            // Outside the call below: without a band that isn't made at all, and this would never end.
+            tick++
+            band?.hear(poster.at(tick))
             if (tick == poster.length) band?.end(lights)
         }
         if (tick < poster.length) poster.watch(pen, tick) else {
@@ -98,9 +100,9 @@ class Clip private constructor(private val poster: Poster, private val lights: I
         val possible get() = type != null
 
         /** Starts filming [run], if this browser can. */
-        fun of(run: Entry, stage: Stage, code: org.w3c.dom.HTMLCanvasElement?, sound: Sound, done: (Blob) -> Unit): Clip? {
+        fun of(run: Entry, cause: String?, stage: Stage, code: org.w3c.dom.HTMLCanvasElement?, sound: Sound, done: (Blob) -> Unit): Clip? {
             return try {
-                type?.let { Clip(Poster(run, stage, code, SIZE), run.lights, it, sound, done) }
+                type?.let { Clip(Poster(run, cause, stage, code, SIZE), run.lights, it, sound, done) }
             } catch (_: Throwable) {
                 null
             }

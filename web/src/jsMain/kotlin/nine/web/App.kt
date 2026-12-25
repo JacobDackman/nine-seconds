@@ -28,6 +28,10 @@ class App {
     /** The run a visitor's link brought along. */
     var guest = fromLink()
         private set
+    private val brought = Cause.fromLink()
+
+    /** The team or the event [run] was played for. */
+    fun cause(run: Entry) = if (run === guest) brought else booth.cause(run.replay.side)
     var map = guest?.replay?.map ?: rooftop()
         private set
 
@@ -75,6 +79,13 @@ class App {
 
     /** Somebody wants to leave with the gamepad. */
     var onBack = {}
+
+    /** Beside the score: a push to the left or right goes from button to button, and a press takes the one it is on. */
+    var onTurn: (Int) -> Unit = {}
+    var onPress = {}
+
+    /** Ticks since the last press. Whoever hammers on the button wants to run, not to leave the score. */
+    private var calm = 0
 
     /** How long the score has been up, from 0 to 1: a button counts from 1 on, for the first presses are left over from the game. */
     val patience get() = (pause.toDouble() / PATIENCE_TICKS).coerceAtMost(1.0)
@@ -216,8 +227,14 @@ class App {
             Place.GAME -> repeat(if (game!!.hurry) HURRY else 1) { gameTick() }
             Place.END -> {
                 pause++
-                if (input.pressed && patience >= 1) if (shouldGoOn) goOn() else play()
-                else if (pause > END_SECONDS * TICKS_PER_SECOND) home(fresh = true)
+                val turn = steer()
+                if (turn != 0 && patience >= 1) {
+                    onTurn(turn)
+                    pause = PATIENCE_TICKS
+                }
+                val sure = input.pressed && patience >= 1 && calm >= CALM_TICKS
+                calm = if (input.pressed) 0 else calm + 1
+                if (sure) onPress() else if (pause > END_SECONDS * TICKS_PER_SECOND) home(fresh = true)
             }
         }
     }
@@ -299,6 +316,7 @@ class App {
         /** Ticks for one while the title builds a run up. */
         const val BUILD_SPEED = 3
         const val PATIENCE_TICKS = 4 * TICKS_PER_SECOND
+        const val CALM_TICKS = 3 * TICKS_PER_SECOND / 4
 
         /** Ticks for one while a runner has nothing left to do. */
         const val HURRY = 4

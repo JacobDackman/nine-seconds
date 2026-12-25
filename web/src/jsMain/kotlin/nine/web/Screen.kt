@@ -28,11 +28,17 @@ private val DEEDS = listOf("Brick", "Bridge", "Leap", "Fog", "Dummy")
 /** Holding the logo this long opens the staff panel, where there is no keyboard. */
 private const val LONG_PRESS = 1200
 
+/** Two team names with more letters than this get smaller ones. */
+private const val LONG_NAMES = 20
+
 /** How many runs the title lists. */
 private const val BOARD_ROWS = 5
 
 /** A code with more dots than this is hard to scan, so then it gives up some of its spare parts. */
 private const val EASY_VERSION = 12
+
+/** With more dots a side than this a code gets more room on the page. */
+private const val DENSE = 80
 
 /** The page around the picture: clock, lanterns, team, title, board and score. Only touches what changed. */
 class Screen(private val app: App) {
@@ -58,6 +64,8 @@ class Screen(private val app: App) {
         click("next") { app.goOn() }
         click("home") { leave() }
         app.onBack = { leave() }
+        app.onTurn = { turn -> choose(turn) }
+        app.onPress = { find(chosen).click() }
         click("dare") { app.play() }
         click("have") { app.keep() }
         // The picture itself starts the game too, so a tap anywhere on a scanned link works.
@@ -92,6 +100,14 @@ class Screen(private val app: App) {
         })
     }
 
+    /** The button beside the score that a press takes. */
+    private var chosen = "again"
+
+    private fun choose(turn: Int) {
+        val all = listOf("again", "next", "perfect", "rename").filter { !find(it).hidden }
+        chosen = all[(all.indexOf(chosen) + turn).mod(all.size)]
+    }
+
     /** Leaves for the title. In the middle of a game it takes a second press, for nobody wants to lose a run by a slip. */
     private fun leave() {
         val b = find("home")
@@ -122,6 +138,8 @@ class Screen(private val app: App) {
         stage.draw(f, if (game?.over == true) -1 else game?.me ?: -1, time, game?.takeIf { it.me >= 0 }, key,
             names = game?.phase == Game.Phase.SHOW || app.place == App.Place.WATCH, earlier = game?.takeIf { it.slow }?.earlier, part = game?.part ?: 1.0, best = game?.best ?: -1)
         find("mute").classList.toggle("off", app.sound.muted)
+        // Browsers don't take a gamepad for somebody who wants sound.
+        find("mute").classList.toggle("asleep", app.sound.asleep && app.input.kind == Input.Kind.PAD && !app.sound.muted)
         root.classList.toggle("down", sheets.scrollTop > 30)
         status(f, game)
         if (app.place != App.Place.END && app.place != App.Place.KEEP) {
@@ -271,7 +289,7 @@ class Screen(private val app: App) {
         find("last").hidden = last == null
         if (last != null) changed("last", last.code) {
             say("last-crew", last.crew)
-            code(last, find("last-code") as HTMLCanvasElement)
+            find("last").classList.toggle("dense", code(last, find("last-code") as HTMLCanvasElement) > DENSE)
         }
     }
 
@@ -284,6 +302,7 @@ class Screen(private val app: App) {
         if (!on) return
         val sums = List(2) { app.board.total(it + 1) }
         for (i in 0..1) say("tally-$box-$i", "${sums[i]} ${app.booth.sides[i]}")
+        find("tally-$box").classList.toggle("long", app.booth.sides.sumOf { it.length } > LONG_NAMES)
         find("tally-$box").style.setProperty("--share", "${if (sums.sum() == 0) 50 else sums[0] * 100 / sums.sum()}%")
     }
 
@@ -310,9 +329,9 @@ class Screen(private val app: App) {
     private fun end(time: Double) {
         val e = app.kept ?: return
         tally(2)
-        // Which key goes on, as soon as it does.
+        // What a press takes, as soon as it does.
         val key = mapOf(Input.Kind.KEYS to "Space", Input.Kind.PAD to "Press")[app.input.kind].takeIf { app.patience >= 1 && app.place == App.Place.END }
-        for (id in listOf("next", "again")) find(id).dataset["key"] = key.takeIf { (id == "next") == app.shouldGoOn }.orEmpty()
+        for (id in listOf("next", "again", "perfect", "rename")) find(id).dataset["key"] = key.takeIf { id == chosen }.orEmpty()
         changed("end", e.code) {
             say("score", "${e.lights} of $LIGHTS")
             say("verdict", when (e.lights) {
@@ -341,17 +360,19 @@ class Screen(private val app: App) {
             ).joinToString(" "))
             find("perfect").hidden = e.lights == LIGHTS
             find("next").hidden = !app.mayGoOn
+            chosen = if (app.shouldGoOn) "next" else "again"
             say("next", if (!app.shouldGoOn) "Next rooftop" else (if (e.replay.map == MAPS.lastIndex) "Back to " else "Next: ") + MAPS[(e.replay.map + 1) % MAPS.size].name)
             find("next").className = if (app.shouldGoOn) "big" else "plain"
             find("again").className = if (app.shouldGoOn) "plain" else "big"
             find("end").scrollTop = 0.0
             say("share", "Share")
             say("keep", "Save picture")
-            say("dare-crew", e.crew)
+            val cause = app.cause(e)?.toString()
+            say("dare-crew", listOfNotNull(e.crew, cause).joinToString(" "))
             say("dare-score", "${e.lights} of $LIGHTS")
-            code(e, find("code") as HTMLCanvasElement)
+            find("take").classList.toggle("dense", code(e, find("code") as HTMLCanvasElement) > DENSE)
             val small = canvas(1, 1).also { code(e, it, 1) }.takeIf { it.width > 1 }
-            shot = Poster(e, stage, small).let { p -> canvas(p.width, p.height).also { p.finish(it.pen()) } }
+            shot = Poster(e, cause, stage, small).let { p -> canvas(p.width, p.height).also { p.finish(it.pen()) } }
             hang(shot!!)
             // Ready before it is asked for: a share sheet only opens straight from a press.
             shot!!.toBlob({ picture = it }, "image/png")
@@ -372,12 +393,17 @@ class Screen(private val app: App) {
     private fun makeClip(e: Entry) {
         if (clip != null) return
         app.sound.ready()
-        clip = Clip.of(e, stage, badge, app.sound) {
-            film = it
-            say("film-text", "Save clip")
-        }
-        if (clip == null) find("film").hidden = true
         say("film-text", "Making a clip")
+        // On a page that nobody has touched before, the tap that asks for the clip is also what brings the sound.
+        app.sound.wake {
+            if (clip == null && app.kept === e && (app.place == App.Place.END || app.place == App.Place.KEEP)) {
+                clip = Clip.of(e, app.cause(e)?.toString(), stage, badge, app.sound) {
+                    film = it
+                    say("film-text", "Save clip")
+                }
+                if (clip == null) find("film").hidden = true
+            }
+        }
     }
 
     /** Puts a picture in the frame beside the score. */
@@ -419,13 +445,16 @@ class Screen(private val app: App) {
         if (toPhone(picture ?: return, "nine-seconds-${e.lights}-of-$LIGHTS.png")) say("keep", "Saved")
     }
 
-    private fun link(e: Entry) = window.location.href.substringBefore('#').substringBefore('?') + "#" + e.code
+    private fun link(e: Entry): String {
+        val cause = app.cause(e)?.let { "?${it.word}=" + js("encodeURIComponent")(it.name).unsafeCast<String>().replace("%20", "+") }
+        return window.location.href.substringBefore('#').substringBefore('?') + cause.orEmpty() + "#" + e.code
+    }
 
-    /** Draws a run's code. A run too long for any code leaves the space empty, never somebody else's code. */
-    private fun code(e: Entry, on: HTMLCanvasElement, dot: Int = 6) {
+    /** Draws a run's code and says how many dots a side has. A run too long for any code leaves the space empty, never somebody else's code. */
+    private fun code(e: Entry, on: HTMLCanvasElement, dot: Int = 6): Int {
         val qr = QrCode.of(link(e))?.takeIf { it.version <= EASY_VERSION } ?: QrCode.of(link(e), QrCode.Level.LOW)
         on.hidden = qr == null
-        if (qr == null) return
+        if (qr == null) return 0
         on.width = (qr.size + 8) * dot
         on.height = on.width
         on.pen().run {
@@ -436,6 +465,7 @@ class Screen(private val app: App) {
                 if (qr[x, y]) fillRect((x + 4.0) * dot, (y + 4.0) * dot, dot.toDouble(), dot.toDouble())
             }
         }
+        return qr.size
     }
 
     private fun share() {

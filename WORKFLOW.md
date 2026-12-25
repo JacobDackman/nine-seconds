@@ -9,6 +9,7 @@ game.
 | **IntelliJ IDEA 2026.3.2**, open-source build | Inspections, call trees, renames, builds and test runs, through its built-in MCP server |
 | **A solver** the agent wrote | Proves that every rooftop can be won, and says who is needed for it |
 | **Fresh AI players**, two at a time | Play from the screen alone and write down where they got lost |
+| **Fresh AI auditors**, one at a time | Get the repository, the film and the contest's criteria, and look for what is wrong |
 | **A person** | Decides to enter, plays, says what a machine doesn't |
 
 ## 1. An IDE as a second opinion
@@ -30,12 +31,12 @@ IDE says what is left over. At 18:04 on the first day it answered with a list, a
 ```
 
 Later it showed who calls a function before its name was changed, and changed the name in all places at once. It was
-asked at the end of a stretch of work and not after every line, about forty calls in all. They
-are in [docs/intellij-calls.jsonl](docs/intellij-calls.jsonl), the failed ones too. (Answers in the first part
+asked at the end of a stretch of work and not after every line, about fifty calls in all, the last ones on the finished
+code. They are in [docs/intellij-calls.jsonl](docs/intellij-calls.jsonl), the failed ones too. (Answers in the first part
 of that log are cut after 600 characters. Later ones are whole.) The project opens in IntelliJ with its run
 configurations, which are in `.idea`.
 
-![The same project in the IDE's window, on a pretend screen: who calls `bestMoment`, a name the IDE gave it a few minutes before, and all 20 tests passing.](docs/intellij.png)
+![The same project in the IDE's window, on a pretend screen: who calls `bestMoment`, a name the IDE gave it a few minutes before, and the 20 tests there were that evening, all passing.](docs/intellij.png)
 
 **What to know if you try this.** When files change behind the IDE's back, its answers can be about the past. After one
 large change it reported 17 errors in code that compiled. A build through the IDE made it read the files again,
@@ -98,8 +99,8 @@ explanation was clear.
 
 *Above: before. Below: after.*
 
-The captions went. The title now plays the idea: one runner, then two, then five, all in the same nine seconds. The
-first ten seconds are a warm-up with two lanterns on each side of a gap that one runner can't manage. Time winds back,
+The captions went. The title now plays the idea: one runner, then two, then five, all in the same nine seconds. A
+warm-up comes first: two short turns on a tiny roof, with lanterns on both sides of a gap that one runner can't manage. Time winds back,
 and the second runner crosses while the first does it all again. The person hasn't been told a word about the new
 version, so that they can test it honestly.
 
@@ -138,10 +139,35 @@ The whole diaries of pairs 4 and 5, wrong guesses and all, are in [docs/players]
 people. So they say whether the game is clear, and nothing about whether nine seconds feel too short. Only people can
 say that. Grades by AI players also run friendly, so the lists mattered more than the numbers.
 
-## 5. What we would do again
+## 5. The bug that everybody missed
+
+After five pairs of players, two audits, clean inspections and 24 passing tests, a third auditor played a whole game
+with nothing but a gamepad. Two and a half seconds after the score appeared, the page froze for good.
+
+```kotlin
+band?.hear(poster.at(++tick))
+```
+
+This line films the clip, one tick at a time, until the last one. A browser gives a page no sound until somebody clicks or
+types, and a gamepad doesn't count as either. No sound, no band. And when `band` is null, Kotlin doesn't work out what is
+in the brackets, so `tick` never moved and the loop never ended. A visitor who scanned a run and tapped *Make a clip*
+before anything else got the same frozen page.
+
+As far as we can tell, everybody before had pressed a key or tapped something first. The compiler and the IDE had nothing to say, since the line is legal and
+does what the language promises. The tests cover the rules, and the rules were fine. A gamepad at a booth is the one place
+where nobody ever touches the keyboard, and it is the place this game is made for.
+
+The fix is one line. What we were missing was a test at the right place: [`web/check/booth.cjs`](web/check/booth.cjs)
+opens the built page in a real browser and plays from the title to the finished clip with a gamepad alone, taps the
+clip first on a scanned phone, and opens all nine winning runs from their links. On the old page it reports *the page hangs*.
+
+The same auditor found sentences in these documents that weren't true, one of them about gamepads. They are corrected.
+
+## 6. What we would do again
 
 1. Write a solver early, and ask it what the level design is worth.
 2. Ask for the tester's words and not for their grade.
 3. Use each newcomer once.
 4. Let the IDE look at code the agent believes is finished, and a fresh auditor at claims it believes are true.
-5. When a person says they don't get it, take the explanation out and let them do it instead.
+5. Test the thing people will touch, in the way they will touch it, and not only the rules underneath.
+6. When a person says they don't get it, take the explanation out and let them do it instead.

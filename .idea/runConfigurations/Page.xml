@@ -6,7 +6,7 @@
       <option name="externalSystemIdString" value="GRADLE" />
       <option name="scriptParameters" value="" />
       <option name="taskDescriptions"><list /></option>
-      <option name="taskNames"><list><option value=":web:jsProductionExecutableCompileSync" /></list></option>
+      <option name="taskNames"><list><option value=":web:site" /></list></option>
       <option name="vmOptions" />
     </ExternalSystemSettings>
     <method v="2" />

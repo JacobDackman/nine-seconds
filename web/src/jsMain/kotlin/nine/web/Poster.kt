@@ -6,9 +6,9 @@ import kotlin.random.Random
 
 /**
  * A run as one picture to keep and to post: the paths of all five, the score, and the code that lets others play
- * against it. The same picture can also be watched as it comes about. [scale] is its size, 1 being 1080 by 1350.
+ * against it. [cause] says for which team or at what event. The same picture can also be watched as it comes about. [scale] is its size, 1 being 1080 by 1350.
  */
-class Poster(private val run: Entry, private val stage: Stage, private val code: HTMLCanvasElement?, private val scale: Double = 1.0) {
+class Poster(private val run: Entry, private val cause: String?, private val stage: Stage, private val code: HTMLCanvasElement?, private val scale: Double = 1.0) {
     private val map = MAPS[run.replay.map]
     private val reel = Reel(map, run.replay.tracks)
     private val best = reel.bestMoment()
@@ -70,7 +70,7 @@ class Poster(private val run: Entry, private val stage: Stage, private val code:
         val middle = WIDE / 2.0
         // While the run is still coming about, half a score beside the real one would only confuse.
         title(if (live) "Nine Seconds" else "${f.takenAt.count { it >= 0 }} of $LIGHTS", middle, 176.0, if (live) 150 else 170, GLOW, 30.0)
-        title(run.crew, middle, 250.0, 60, PAPER, 14.0)
+        title(listOfNotNull(run.crew, cause).joinToString(" "), middle, 250.0, 60, PAPER, 14.0, WIDE - 90.0)
         font = "800 34px Figtree"
         fillStyle = "#fff"
         fillText(line, middle, 312.0)
@@ -119,8 +119,11 @@ private fun boast(run: Entry): String {
     }
 }
 
-private fun Pen.title(text: String, x: Double, y: Double, size: Int, color: String, edge: Double) {
+/** Large words with an edge, made smaller if they would be wider than [most]. */
+private fun Pen.title(text: String, x: Double, y: Double, size: Int, color: String, edge: Double, most: Double = Double.MAX_VALUE) {
     font = "${size}px 'Lilita One'"
+    val wide = measureText(text).width
+    if (wide > most) font = "${size * most / wide}px 'Lilita One'"
     textAlign = CanvasTextAlign.CENTER
     strokeStyle = INK
     lineWidth = edge

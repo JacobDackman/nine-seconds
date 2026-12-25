@@ -25,8 +25,10 @@ Made for *Sky's the Limit 2026* by Cloud9 and JetBrains, category Event Mini Gam
 - **It doesn't need the Wi-Fi.** After the first visit the page starts from its own copy, whether the network is slow,
   silent or gone. (The visitor's phone needs a connection to open the link.)
 - **Fans can pick a side.** Name the two teams on the main stage, and every lantern lit at the booth counts for one of
-  them. The board shows who is ahead all day.
-- **It runs on a gamepad alone.** Stick and any button to play, Start to skip or go on, Back to leave.
+  them. The board shows who is ahead all day, and the picture says whom a crew played for: *Spicy Marmots for Comets*.
+  Without teams it can carry the name of the event.
+- **It runs on a gamepad.** Stick and any button to play, Start to skip or go on, Back to leave. Only the sound needs one
+  click after the page is opened, because browsers want that, and the page asks for it.
 
 On the title, booth staff press `F2` or hold the logo for a second. There they pin a rooftop or have another one every
 day, name the board, set up the two teams, save all runs as a table, or empty the
@@ -63,21 +65,22 @@ Kotlin Multiplatform, no game engine and no libraries beyond Kotlin's own.
 
 ## Run it
 
-You need a JDK 17 or newer.
+You need JDK 21.
 
 ```
 ./gradlew :web:site                 # the whole page, ready to serve from web/build/site
 ./gradlew :core:jvmTest             # the tests
+./gradlew :web:booth                # plays the page in a real browser (needs Node and Playwright)
 ./gradlew :lab:run --args="people"  # how simulated beginners do on each rooftop
 ```
 
-The same tasks are in the project as IntelliJ IDEA run configurations: *Build the page*, *Tests*, *Simulated people*
-and *Prove the rooftops*.
+The same tasks are in the project as IntelliJ IDEA run configurations: *Build the page*, *Tests*, *Play the page
+in a browser*, *Simulated people* and *Prove the rooftops*.
 
 ## Who made it
 
-The code, drawings, music and rooftops were made by Claude, an AI by Anthropic, working in IntelliJ IDEA through its
-built-in MCP server. A person decided to enter, played the first version and said they didn't understand how to play
+The code, drawings, music and rooftops were made by Claude, an AI by Anthropic. It wrote the files in Claude Code
+and used IntelliJ IDEA, through its built-in MCP server, to inspect, rename, build and test. A person decided to enter, played the first version and said they didn't understand how to play
 or what the goal was. That sentence shaped the game more than any other. [WORKFLOW.md](WORKFLOW.md) tells how that went, including what failed.
 
 The idea of playing alongside your own earlier runs has a history: *Cursor\*10*, *Super Time Force*, *Quantum League*

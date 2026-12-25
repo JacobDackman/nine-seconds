@@ -29,6 +29,7 @@ class Booth {
     var sides: List<String>
         get() = List(2) { Store["$SIDE$it"].orEmpty() }
         set(value) = value.forEachIndexed { i, s -> Store["$SIDE$i"] = s.trim().ifEmpty { null } }
+
     /** Opens the staff panel. Without one, anybody who finds the panel may use it. */
     var lock: String
         get() = Store[LOCK].orEmpty()
@@ -37,11 +38,29 @@ class Booth {
         }
     val versus get() = sides.all { it.isNotEmpty() }
 
+    /** What a run here was for: the team it was played for, or else the event. */
+    fun cause(side: Int) = if (side > 0) Cause("for", sides[side - 1]).takeIf { it.name.isNotEmpty() } else Cause("at", event).takeIf { event.isNotEmpty() }
+
     private companion object {
         const val MAP = "nine.map"
         const val DAILY = "nine.daily"
         const val EVENT = "nine.event"
         const val SIDE = "nine.side"
         const val LOCK = "nine.lock"
+    }
+}
+
+/** The team a crew played for, or the event it played at. It goes along with the link, so that it is on the picture at home, too. */
+class Cause(val word: String, val name: String) {
+    override fun toString() = "$word $name"
+
+    companion object {
+        private const val LONGEST = 28
+
+        /** The one in this page's address, if there is one. */
+        fun fromLink(): Cause? {
+            val given = js("new URLSearchParams(window.location.search)")
+            return listOf("for", "at").firstNotNullOfOrNull { word -> (given.get(word) as String?)?.trim()?.take(LONGEST)?.ifEmpty { null }?.let { Cause(word, it) } }
+        }
     }
 }

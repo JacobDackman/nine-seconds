@@ -11,6 +11,9 @@ import kotlin.math.pow
 private const val STEPS = 64
 private const val BAR = 16
 
+/** Milliseconds a browser gets to turn the sound on. */
+private const val WAKING = 400
+
 /**
  * All sound is made here from plain waves, nothing is recorded. A turn is a four bar loop and every runner is an
  * instrument that plays while they run and falls silent when they stand or get caught. So with every turn the band
@@ -45,6 +48,23 @@ class Sound private constructor(private val context: dynamic, private val tape: 
         wet.connect(out)
         // Browsers keep quiet until the visitor does something.
         if (tape == null) for (e in listOf("pointerdown", "keydown")) window.addEventListener(e, { context.resume() })
+    }
+
+    /** Whether the browser still waits for a click, a key or a tap. A gamepad doesn't count for it. */
+    val asleep get() = context.state != "running"
+
+    /** Does [then] once there is sound, or a moment later if there is none. */
+    fun wake(then: () -> Unit) {
+        if (!asleep) return then()
+        var waiting = true
+        val go = {
+            if (waiting) {
+                waiting = false
+                then()
+            }
+        }
+        context.resume().then({ _: dynamic -> go() }, { _: dynamic -> go() })
+        window.setTimeout(go, WAKING)
     }
 
     /** The same band once more, heard by nobody but a recorder. None while the browser keeps quiet. */
