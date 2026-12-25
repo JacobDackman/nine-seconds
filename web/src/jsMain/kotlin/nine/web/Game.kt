@@ -143,7 +143,8 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
 
     private fun play() {
         still = if (input.way == 0 && !input.button) still + 1 else 0
-        reel.tracks.last().add(input.way, input.button)
+        // In the first turn of the warm-up nobody has heard of a button yet.
+        reel.tracks.last().add(input.way, input.button && !(warmUp && me == 0))
         advance()
         // The warm-up doesn't keep anybody waiting.
         val finished = warmUp && (frame.takenAt.none { it < 0 } ||
@@ -273,7 +274,17 @@ class News(private val before: Frame? = null, private val now: Frame? = null, va
     /** Whoever just ran lit nothing and used nothing. */
     val idle = now != null && now.runners.last().let { it.matches == MATCHES && it.usesLeft == Runner.entries[it.who].uses }
     val saved = changed(caught = false)
-    val lost = changed(caught = true)
+
+    /** Whoever is caught now and wasn't before, or is caught sooner. */
+    val lost = changed(caught = true) + sooner()
+
+    private fun sooner() = if (before == null || now == null) emptyList() else before.runners.filter { b ->
+        val at = now.runners[b.who].caughtAt
+        at >= 0 && at + SAVED_AFTER < b.caughtAt
+    }.map { Runner.entries[it.who].label }
+
+    /** It was the dummy that made an owl look at one of them. */
+    val dummy = now != null && (out || lost.isNotEmpty()) && now.runners.any { it.lured && (it.who == now.runners.last().who || Runner.entries[it.who].label in lost) }
 
     /** Saved for a moment, and then caught after all. */
     val again = if (before == null || now == null) emptyList() else before.runners.filter { b ->

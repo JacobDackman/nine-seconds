@@ -1,7 +1,7 @@
 // Plays the built page in a real browser, the way it is used at a booth. Needs Node and Playwright with its Chromium:
 //   ./gradlew :web:booth
 // or, for a page in another folder:
-//   node web/check/booth.cjs <folder>
+//   node web/check/booth.cjs <folder> [words in the name of a check]
 // Every page gets a clock that moves only when told, so a whole game takes a few seconds and a page that hangs is noticed.
 const { chromium, devices } = require('playwright')
 const { createServer } = require('http')
@@ -29,6 +29,17 @@ function control() {
   navigator.getGamepads = () => pad === null ? [] : [{
     axes: [pad.x ?? 0, pad.y ?? 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pad.down?.includes(i) ?? false })),
   }]
+  // Nobody waits for the long timers: a check runs them when it wants to.
+  const { setTimeout: soon, clearTimeout: clear } = window
+  window.long = new Map()
+  window.setTimeout = (f, ms, ...rest) => {
+    if (ms < 10000) return soon(f, ms, ...rest)
+    const id = -1 - long.size
+    long.set(id, f)
+    return id
+  }
+  window.clearTimeout = (id) => id < 0 ? long.delete(id) : clear(id)
+  window.panel = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'F2' }))
   window.step = (n) => {
     for (let i = 0; i < n; i++) {
       now += 1000 / 60 + 1e-6
@@ -57,14 +68,23 @@ async function untilFilmed(p) {
 }
 
 /** From the title to the score with nothing but a gamepad, badly: everybody just runs to the right. */
-async function toTheScore(p) {
+async function toTheScore(p, to = 'end') {
   let phase = await pad(p, { down: [0] }, 2)
-  for (let i = 0; i < 600 && phase !== 'end'; i++) {
+  for (let i = 0; i < 600 && phase !== to; i++) {
     if (phase === 'ready' || phase === 'play') phase = await pad(p, { x: i % 3 ? 1 : 0, down: [] }, 20)
     else phase = await pad(p, { down: i % 2 ? [9] : [] }, 10)
   }
-  same(phase, 'end', 'after five turns')
+  same(phase, to, 'after five turns')
 }
+
+/** What the staff would do: open the panel, name the two teams, close it. */
+const teams = (p, a, b) => answer(p, ([a, b]) => {
+  panel()
+  document.getElementById('staff-side-0').value = a
+  document.getElementById('staff-side-1').value = b
+  panel()
+  step(5)
+}, [a, b])
 
 const checks = {
   async 'a booth with only a gamepad gets to the score and films the run'(open) {
@@ -99,6 +119,89 @@ const checks = {
     same((await text(p, 'dare-crew')).endsWith(' for Night Owls'), true, 'the team on the picture page')
   },
 
+  async 'the board keeps every run for the team it was played for'(open) {
+    const p = await open()
+    await teams(p, 'Comets', 'Foxes')
+    await toTheScore(p, 'show')
+    // Whoever leaves during the replay keeps their run.
+    await answer(p, () => { home.click(); step(5) })
+    const lit = parseInt(await text(p, 'tally-1-0'))
+    if (!(lit > 0)) throw new Error('no lanterns for the team: ' + await text(p, 'tally-1-0'))
+    await p.reload()
+    await answer(p, () => step(5))
+    same(await text(p, 'tally-1-0'), lit + ' Comets', 'after a reload')
+    await teams(p, 'Wolves', 'Comets')
+    same(await text(p, 'tally-1-0'), '0 Wolves', 'a team nobody has played for')
+    same(await text(p, 'tally-1-1'), lit + ' Comets', 'the first team, now on the other side')
+    await teams(p, '', '')
+    const [file] = await Promise.all([p.waitForEvent('download'), answer(p, () => { panel(); document.getElementById('staff-save').click() })])
+    const row = readFileSync(await file.path(), 'utf8').split('\n')[1].split(',')
+    same(row[3] + ' ' + row[4], `"Comets" ${lit}`, 'the table')
+  },
+
+  async 'a code box that somebody left open closes by itself'(open) {
+    const p = await open()
+    await answer(p, () => { panel(); document.getElementById('staff-lock').value = '1234'; panel(); panel() })
+    same(await answer(p, () => document.getElementById('staff-door').hidden), false, 'the box is open')
+    await answer(p, () => { for (const f of long.values()) f() })
+    same(await answer(p, () => document.getElementById('staff-door').hidden), true, 'the box is gone')
+    same(await pad(p, { down: [0] }, 5), 'ready', 'and a gamepad can play')
+  },
+
+  async 'the click that wakes the sound leaves it on'(open) {
+    const p = await open()
+    await pad(p, { x: 1 }, 5)
+    same(await answer(p, () => mute.classList.contains('asleep')), true, 'the page asks for a click')
+    await p.locator('#mute').click({ noWaitAfter: true })
+    await answer(p, () => step(5))
+    // A browser takes a moment to start the sound.
+    for (let i = 0; i < 100 && await answer(p, () => { step(1); return mute.classList.contains('asleep') }); i++) await wait(50)
+    same(await answer(p, () => mute.className.includes('off')), false, 'muted')
+    await p.locator('#mute').click({ noWaitAfter: true })
+    await answer(p, () => step(5))
+    same(await answer(p, () => mute.className.includes('off')), true, 'muted by a second click')
+  },
+
+  async 'nothing covers anything, on any screen'(open) {
+    const screens = [[1280, 720], [1920, 1080], [1024, 768, true], [1080, 1920], [768, 1024, true], [844, 390, true], [390, 844, true]]
+    await Promise.all(screens.map(async ([width, height, touch]) => {
+      const p = await open('', { viewport: { width, height }, hasTouch: touch, isMobile: touch })
+      const clear = async (where, ...ids) => {
+        const found = await answer(p, (ids) => {
+          const all = ids.map((id) => [id, document.getElementById(id)]).filter(([, e]) => e.checkVisibility({ visibilityProperty: true })).map(([id, e]) => [id, e.getBoundingClientRect()])
+          const off = all.find(([, r]) => r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight)
+          if (off) return off[0] + ' is not on the screen'
+          for (const [i, a] of all) for (const [j, b] of all) {
+            if (i < j && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) return i + ' lies on ' + j
+          }
+        }, ids)
+        if (found) throw new Error(`${where} at ${width}x${height}: ${found}`)
+      }
+      await clear('title', 'play', 'mute', ...touch ? [] : ['before', 'after', 'rooftop'])
+      await answer(p, () => { play.click(); step(5); skip.click(); step(40) })
+      await clear('first turn', 'card', 'act', 'home', 'mute', 'top')
+      for (let phase = await pad(p, { x: 1 }, 30); phase !== 'ready';) phase = await pad(p, null, 40)
+      await pad(p, null, 40)
+      await clear('second turn', 'who', 'power', 'act', 'redo', 'home', 'mute')
+      // The score, on the usual screen and on one that stands upright.
+      if (!touch && width < 1920) {
+        for (let phase = 'ready'; phase !== 'end';) phase = await pad(p, phase === 'ready' ? { x: 1 } : {}, 40)
+        await clear('score', 'code', 'photo', 'score', 'again', 'film')
+      }
+      await p.close()
+    }))
+  },
+
+  async 'the booth goes on when the network is gone'(open) {
+    const p = await open('', { serviceWorkers: 'allow' })
+    await p.evaluate(() => navigator.serviceWorker.ready)
+    await p.waitForFunction(() => navigator.serviceWorker.controller)
+    await p.context().setOffline(true)
+    await p.reload()
+    await p.evaluate(() => document.fonts.ready)
+    same(await pad(p, { down: [0] }, 5), 'ready', 'without a network')
+  },
+
   async 'every winning run opens from its link'(open) {
     await Promise.all(PROOFS.map(async (run) => {
       const p = await open('#' + run)
@@ -121,11 +224,12 @@ async function main() {
     r.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file))
   }).listen(0)
   const browser = await chromium.launch()
-  const results = await Promise.all(Object.entries(checks).map(async ([name, check]) => {
-    const context = []
+  const results = []
+  const one = async ([name, check]) => {
+    const contexts = []
     const open = async (link = '', device = { viewport: { width: 1280, height: 720 } }) => {
-      const c = await browser.newContext({ ...device, serviceWorkers: 'block' })
-      context.push(c)
+      const c = await browser.newContext({ serviceWorkers: 'block', ...device })
+      contexts.push(c)
       await c.addInitScript(control)
       const p = await c.newPage()
       p.on('pageerror', (e) => { throw e })
@@ -137,12 +241,16 @@ async function main() {
     try {
       await check(open)
       console.log('ok     ' + name)
-      return true
+      results.push(true)
     } catch (e) {
       console.log(`FAILED ${name}\n       ${e.message}`)
-      return false
+      results.push(false)
     }
-  }))
+    await Promise.race([Promise.all(contexts.map((c) => c.close())), wait(1000)])
+  }
+  // A few at a time, or a slow machine looks like a page that hangs.
+  const todo = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ''))
+  await Promise.all([1, 2, 3, 4].map(async () => { while (todo.length) await one(todo.shift()) }))
   // A page that hangs would keep the browser from closing.
   await Promise.race([browser.close(), wait(3000)])
   process.exit(results.every(Boolean) ? 0 : 1)

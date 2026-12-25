@@ -15,7 +15,7 @@ Made for *Sky's the Limit 2026* by Cloud9 and JetBrains, category Event Mini Gam
 
 ## Why a booth would want it
 
-- **A crew takes about two minutes.** One person can play all five runners, or five friends take one each.
+- **A crew takes two to three minutes.** One person can play all five runners, or five friends take one each.
 - **It teaches by playing.** A warm-up of two short turns shows the rewind and the button on a tiny roof. Every new crew
   then begins on the gentlest rooftop.
 - **The title plays by itself.** Whoever walks past sees a run being built up from one runner to five.
@@ -25,10 +25,12 @@ Made for *Sky's the Limit 2026* by Cloud9 and JetBrains, category Event Mini Gam
 - **It doesn't need the Wi-Fi.** After the first visit the page starts from its own copy, whether the network is slow,
   silent or gone. (The visitor's phone needs a connection to open the link.)
 - **Fans can pick a side.** Name the two teams on the main stage, and every lantern lit at the booth counts for one of
-  them. The board shows who is ahead all day, and the picture says whom a crew played for: *Spicy Marmots for Comets*.
-  Without teams it can carry the name of the event.
-- **It runs on a gamepad.** Stick and any button to play, Start to skip or go on, Back to leave. Only the sound needs one
-  click after the page is opened, because browsers want that, and the page asks for it.
+  them. The board shows who is ahead, every run stays with the team it was played for when the next match begins, and
+  the picture says whom a crew played for: *Spicy Marmots for Comets*. Without teams it can carry the name of the
+  event.
+- **Visitors need nothing but a gamepad.** Stick and any button to play, Start to skip or go on, Back to leave. The staff
+  clicks once after opening the page, because browsers give no sound to a gamepad, and the page asks for it.
+- **It fits the screen that is there**, wide or upright, up on a wall or in a hand.
 
 On the title, booth staff press `F2` or hold the logo for a second. There they pin a rooftop or have another one every
 day, name the board, set up the two teams, save all runs as a table, or empty the
@@ -61,7 +63,7 @@ Kotlin Multiplatform, no game engine and no libraries beyond Kotlin's own.
   That rule came last, from the players who tested it.
 - **The band is the team.** Every runner is an instrument that plays while they run. With each turn the tune fills up.
 - **It doesn't lean on color.** The owls' light has stripes as well as color, every runner has a shape of their own, and
-  the page respects reduced motion.
+  the page leaves out confetti and camera moves for whoever asks their device for less motion.
 
 ## Run it
 

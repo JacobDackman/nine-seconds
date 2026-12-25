@@ -39,7 +39,7 @@ configurations, which are in `.idea`.
 ![The same project in the IDE's window, on a pretend screen: who calls `bestMoment`, a name the IDE gave it a few minutes before, and the 20 tests there were that evening, all passing.](docs/intellij.png)
 
 **What to know if you try this.** When files change behind the IDE's back, its answers can be about the past. After one
-large change it reported 17 errors in code that compiled. A build through the IDE made it read the files again,
+large change it reported 17 errors in code that compiled (that answer is one of those the log cut short). A build through the IDE made it read the files again,
 and all 17 were gone. So: edit, build *in the IDE*, then inspect. A window opened on the same project can also leave the
 windowless IDE without its modules. Then it finds no problems, because it looked at no files: read `notAnalyzedReason`
 before believing a clean report. And it can be wrong: it wanted a variable to be a constant that a listener changes.
@@ -117,6 +117,7 @@ What tripped them up was fixed before the next pair came.
 | Pair 3 | 4.2 / 4.0 | 4.4 / 4.3 | 4.6 / 4.7 | 4.3 / 4.4 | 4.2 / 4.1 |
 | Pair 4, with the new rooftops | 4.4 / 4.4 | 4.4 / 4.2 | 4.5 / 4.5 | 4.2 / 4.0 | 4.0 / 3.9 |
 | Pair 5, the phone began with a scanned run | 4.0 / 3.8 | 4.0 / 4.3 | 4.5 / 4.4 | 4.0 / 4.1 | 3.5 / 3.7 |
+| Pair 6, with the new rule | 4.2 / 3.9 | 4.3 / 3.8 | 4.5 / 4.4 | 4.0 / 3.6 | 3.6 / 3.3 |
 
 What they changed:
 
@@ -133,7 +134,16 @@ What they changed:
   lanterns alone. That broke five of the nine winning runs, and the solver had to find new ones. The page that a scanned
   run opens now says what the game is, too.
 
-The whole diaries of pairs 4 and 5, wrong guesses and all, are in [docs/players](docs/players).
+- **Pair 6** never burned a match on somebody else's lantern. What hurt both of them was Jig's dummy: they put it down, stayed
+  where they were, and the owl looked at the dummy and at them. The game then said *An owl saw Jig!* and not why. Now
+  the light that the dummy would draw shows before the button is pressed, and the card says whose dummy it was. Both also
+  learned what an owl does by losing to one, so now the first turn says it beside the owl.
+
+The grades don't climb from pair to pair, and we stopped expecting them to. Every pair begins from nothing, goes further
+into the harder rooftops than the last one, and finds what is there. The lists got more specific, though: from *I didn't
+notice I was caught* to *tell me it was my dummy*.
+
+The whole diaries of pairs 4 to 6, wrong guesses and all, are in [docs/players](docs/players).
 
 **What this can't tell.** The game's clock stood still while the AI players were thinking, because they are slower than
 people. So they say whether the game is clear, and nothing about whether nine seconds feel too short. Only people can
@@ -141,7 +151,7 @@ say that. Grades by AI players also run friendly, so the lists mattered more tha
 
 ## 5. The bug that everybody missed
 
-After five pairs of players, two audits, clean inspections and 24 passing tests, a third auditor played a whole game
+After five pairs of players, two audits, inspections without a finding that mattered and 24 passing tests, a third auditor played a whole game
 with nothing but a gamepad. Two and a half seconds after the score appeared, the page froze for good.
 
 ```kotlin
@@ -153,15 +163,24 @@ types, and a gamepad doesn't count as either. No sound, no band. And when `band`
 in the brackets, so `tick` never moved and the loop never ended. A visitor who scanned a run and tapped *Make a clip*
 before anything else got the same frozen page.
 
-As far as we can tell, everybody before had pressed a key or tapped something first. The compiler and the IDE had nothing to say, since the line is legal and
-does what the language promises. The tests cover the rules, and the rules were fine. A gamepad at a booth is the one place
-where nobody ever touches the keyboard, and it is the place this game is made for.
+As far as we can tell, everybody before had pressed a key or tapped something first. The compiler and the IDE had
+nothing to say, since the line is legal and does what the language promises. The tests cover the rules, and the rules
+were fine. A gamepad at a booth is the one place where nobody ever touches the keyboard, and it is the place this game
+is made for.
 
 The fix is one line. What we were missing was a test at the right place: [`web/check/booth.cjs`](web/check/booth.cjs)
 opens the built page in a real browser and plays from the title to the finished clip with a gamepad alone, taps the
 clip first on a scanned phone, and opens all nine winning runs from their links. On the old page it reports *the page hangs*.
 
-The same auditor found sentences in these documents that weren't true, one of them about gamepads. They are corrected.
+Then a fourth auditor got the repaired game, this test included, and asked what it does *not* look at. The board was one
+thing: when the staff entered the teams of the next match, every lantern lit for the last one moved over to the new
+names. That was the main selling point, broken since the hour it was made, and no test had ever changed the teams. The
+test now does. It also shuts the network off, leaves the staff panel open, walks away during the replay, and looks on
+seven screens, from a phone to an upright wall, for anything that lies on top of something else. That last check found
+two more overlaps on the spot.
+
+The third auditor also found sentences in these documents that weren't true, one of them about gamepads. They are
+corrected.
 
 ## 6. What we would do again
 

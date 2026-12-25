@@ -22,6 +22,9 @@ class App {
         private set
     private var resultAge = 0
 
+    /** The game whose run is on the board already. */
+    private var saved: Game? = null
+
     /** The run on the page with the picture: the one just played, or the one a link brought. */
     val kept get() = if (place == Place.KEEP) guest else result
 
@@ -31,7 +34,7 @@ class App {
     private val brought = Cause.fromLink()
 
     /** The team or the event [run] was played for. */
-    fun cause(run: Entry) = if (run === guest) brought else booth.cause(run.replay.side)
+    fun cause(run: Entry) = if (run === guest) brought else run.cause
     var map = guest?.replay?.map ?: rooftop()
         private set
 
@@ -192,7 +195,7 @@ class App {
         val r = result ?: return
         board.remove(r)
         crew = Random.nextInt(Crews.COUNT)
-        result = board.add(Replay(r.replay.map, crew, r.replay.tracks, r.replay.side), r.before + r.code)
+        result = board.add(Replay(r.replay.map, crew, r.replay.tracks, r.replay.side), r.cause, r.before + r.code)
     }
 
     fun clear() {
@@ -246,10 +249,14 @@ class App {
         if (g.phase == Game.Phase.END && g.warmUp) {
             sound.ready()
             begin()
-        } else if (g.phase == Game.Phase.END) {
-            result = board.add(g.replay)
+        } else if (g.phase == Game.Phase.SHOW && saved !== g) {
+            // Five turns make a run, whether or not anybody stays for the replay.
+            saved = g
+            result = board.add(g.replay, booth.cause(g.replay.side))
             resultAge = 0
             known = true
+        } else if (g.phase == Game.Phase.END) {
+            resultAge = 0
             sound.end(result!!.lights)
             place = Place.END
             pause = 0
@@ -300,7 +307,13 @@ class App {
     /** The best run here, or the solver's while there is none. */
     private fun favorite() = board.best(map).firstOrNull() ?: proof()
     private fun proof() = Board.read(PROOFS[map])!!
-    private fun fromLink() = Board.read(window.location.hash.drop(1))
+
+    /** Some apps write the signs of a code as numbers when they pass a link on. */
+    private fun fromLink() = Board.read(window.location.hash.drop(1)) ?: try {
+        Board.read(js("decodeURIComponent")(window.location.hash.drop(1)).unsafeCast<String>())
+    } catch (_: Throwable) {
+        null
+    }
 
     /** Where a new crew begins: the pinned rooftop, the one of the day if the booth wants that, or the gentlest. */
     private fun rooftop() = booth.map ?: if (!booth.daily) 0 else

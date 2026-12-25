@@ -95,7 +95,10 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
                 for (c in game.catches) at(c.x.tiles, c.y.tiles - 0.5) { seen() }
             }
             if (game != null && (ready || game.phase == Game.Phase.PLAY)) promised(f, game.before)
-            if (ready && me == Runner.BRICK.ordinal) pairs(f.map)
+            if (ready && me == Runner.BRICK.ordinal) {
+                pairs(f.map)
+                warning(f.map)
+            }
             overhead(f, me, time, key.takeIf { !ready })
             if (game != null && game.phase == Game.Phase.PLAY) game.before?.let { changes(f, it, me) }
             if (f.asleep) finale(f, time)
@@ -272,11 +275,16 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
 
     /** Before a turn starts: arrows bounce over every lantern that is still dark, and around the runner. */
     private fun Pen.wanted(f: Frame, me: Int, time: Double, before: Frame?) {
-        val hop = abs(sin(time * 4)) * 0.28
+        val hop = if (calm) 0.0 else abs(sin(time * 4)) * 0.28
         // On the first row the arrows point up from below, for above are the clock and the score.
-        for ((i, l) in f.map.lights.withIndex()) if (before == null || before.takenAt[i] < 0) at(l.x.tiles, l.y.tiles + if (l.row == 0) 0.85 + hop else -1.45 - hop) {
-            if (l.row == 0) scale(1.0, -1.0)
-            inked(GLOW, 0.06) { corners(-0.13, -0.42, 0.13, -0.42, 0.13, -0.05, 0.34, -0.05, 0.0, 0.34, -0.34, -0.05, -0.13, -0.05) }
+        for ((i, l) in f.map.lights.withIndex()) if (before == null || before.takenAt[i] < 0) {
+            // Close under another lantern there is no room above, so there they point from the side.
+            val tight = f.map.lights.any { it.col == l.col && l.row - it.row in 1..3 }
+            val side = if (l.col == 0) 1 else -1
+            at(l.x.tiles + if (tight) side * (0.95 + hop) else 0.0, l.y.tiles + if (tight) -0.25 else if (l.row == 0) 0.85 + hop else -1.45 - hop) {
+                if (tight) rotate(side * PI / 2) else if (l.row == 0) scale(1.0, -1.0)
+                inked(GLOW, 0.06) { corners(-0.13, -0.42, 0.13, -0.42, 0.13, -0.05, 0.34, -0.05, 0.0, 0.34, -0.34, -0.05, -0.13, -0.05) }
+            }
         }
         val b = f.runners.getOrNull(me) ?: return
         val here = Spot(b.x, b.y)
@@ -331,6 +339,31 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         }
     }
 
+    /** What an owl does, before it does it: beside the first one that has room for the words. */
+    private fun Pen.warning(m: GameMap) {
+        val lines = listOf("If an owl sees you,", "your lanterns go out")
+        val k = readable
+        font = "700 0.4px Figtree"
+        val w = (lines.maxOf { measureText(it).width } + 0.6) * k
+        val h = 1.15 * k
+        val taken = m.lights.map { it.x.tiles to it.y.tiles - 0.3 } + m.lookouts.map { it.at.x.tiles to it.at.y.tiles } + m.starts.first().let { it.x.tiles to it.y.tiles } +
+            (0 until m.width * m.height).filter { m.plateAt(it % m.width, it / m.width) >= 0 || m.gateAt(it % m.width, it / m.width) >= 0 }.map { it % m.width + 0.5 to it / m.width + 0.8 }
+        // Nor under a thumb.
+        val thumb = window.document.getElementById("act")!!.getBoundingClientRect().takeIf { it.width > 0 }?.let { (((it.left + it.width / 2) * sharp - left) / size) to (((it.top + it.height / 2) * sharp - top) / size) }
+        fun covers(x: Double, y: Double) = taken.count { (tx, ty) -> abs(tx - x) < w / 2 + 0.5 && abs(ty - y) < h / 2 + 0.6 } +
+            if (thumb != null && abs(thumb.first - x) < w / 2 + 1.5 && abs(thumb.second - y) < h / 2 + 1.5) 3 else 0
+        val spots = m.lookouts.flatMap { l ->
+            listOf(0.0, -3.0, 3.0).flatMap { aside -> listOf(1.75, -1.9, 2.6, -2.8).map { l.at.x.tiles + aside to l.at.y.tiles + it } }
+        }.map { (x, y) -> x.coerceIn(w / 2, m.width - w / 2) to y }
+        val (x, y) = spots.filter { it.second in h / 2..m.height - h / 2 + 0.2 }.minByOrNull { covers(it.first, it.second) } ?: return
+        at(x, y, k) {
+            textAlign = CanvasTextAlign.CENTER
+            inked(DANGER, 0.055) { box(-w / k / 2, -h / k / 2, w / k, h / k, 0.18) }
+            fillStyle = "#fff"
+            for ((i, t) in lines.withIndex()) fillText(t, 0.0, -0.1 + i * 0.48)
+        }
+    }
+
     private fun Pen.seen() {
         inked(DANGER, 0.06) { box(-0.62, -0.3, 1.24, 0.56, 0.16) }
         fillStyle = "#fff"
@@ -378,7 +411,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
     /** All nine: the lanterns let go of the roof and rise. */
     private fun Pen.finale(f: Frame, time: Double) {
         val since = (f.tick - f.takenAt.max() - 24) / 60.0
-        if (since <= 0) return
+        if (since <= 0 || calm) return
         for (k in 0 until 70) {
             // Paper scraps, each with its own fall.
             val x = (k * 0.618 % 1) * (f.map.width + 6) - 3 + sin(time * 2 + k) * 0.3
@@ -588,6 +621,24 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             val b = f.runners[me]
             setLineDash(arrayOf(0.2, 0.16))
             if (works) for ((color, width) in listOf("#fff" to 0.14, TINTS[me] to 0.07)) line(color, width) { oval(b.x.tiles, b.y.tiles, FOG_RADIUS.tiles) }
+            setLineDash(arrayOf())
+        }
+        // Where the owls would look: past the dummy, and at everybody who stands behind it.
+        if (who == Runner.JIG && !f.asleep) for (l in f.aim) at(l.x.tiles, l.y.tiles) {
+            val b = f.runners[me]
+            rotate(atan2((b.y - l.y).toDouble(), (b.x - l.x).toDouble()))
+            val half = 2 * PI * HALF_CONE / CIRCLE
+            fill("rgba(236,64,150,.16)") {
+                moveTo(0.0, 0.0)
+                arc(0.0, 0.0, SIGHT.tiles, -half, half)
+                closePath()
+            }
+            setLineDash(arrayOf(0.2, 0.16))
+            for ((color, width) in listOf("#fff" to 0.12, TINTS[me] to 0.06)) line(color, width) {
+                moveTo(0.0, 0.0)
+                arc(0.0, 0.0, SIGHT.tiles, -half, half)
+                closePath()
+            }
             setLineDash(arrayOf())
         }
         if (who < Runner.MIST) for (s in f.aim) at(s.x.tiles, s.y.tiles) {

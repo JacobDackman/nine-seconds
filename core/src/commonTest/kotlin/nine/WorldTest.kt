@@ -129,7 +129,10 @@ class WorldTest {
         assertFalse(fog.bodies[0].caught, "fog hides the first runner")
         val lure = roof("#########", "#1......#", "#.......#", "#.......#", "#.......#", "#...^.5.#", "#########")
         assertTrue(World(lure, listOf(across)).run().bodies[0].caught)
-        assertFalse(World(lure, listOf(across) + List(3) { Track() } + track(press())).run().bodies[0].caught, "a decoy turns the lookout away")
+        val lured = World(lure, listOf(across) + List(3) { Track() } + track(press())).run()
+        assertFalse(lured.bodies[0].caught, "a decoy turns the lookout away")
+        assertTrue(lured.bodies[4].caught && lured.bodies[4].lured, "and onto whoever stands beside it")
+        assertFalse(alone.bodies[0].lured)
     }
 
     @Test

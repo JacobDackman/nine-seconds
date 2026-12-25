@@ -39,7 +39,7 @@ class Booth {
     val versus get() = sides.all { it.isNotEmpty() }
 
     /** What a run here was for: the team it was played for, or else the event. */
-    fun cause(side: Int) = if (side > 0) Cause("for", sides[side - 1]).takeIf { it.name.isNotEmpty() } else Cause("at", event).takeIf { event.isNotEmpty() }
+    fun cause(side: Int) = if (side > 0) Cause(Cause.FOR, sides[side - 1]).takeIf { it.name.isNotEmpty() } else Cause(Cause.AT, event).takeIf { event.isNotEmpty() }
 
     private companion object {
         const val MAP = "nine.map"
@@ -54,13 +54,20 @@ class Booth {
 class Cause(val word: String, val name: String) {
     override fun toString() = "$word $name"
 
+    /** As it goes into a link, and beside the run on the board. */
+    fun encode() = "$word=" + js("encodeURIComponent")(name).unsafeCast<String>()
+
     companion object {
+        const val FOR = "for"
+        const val AT = "at"
         private const val LONGEST = 28
+
+        fun decode(text: String) = Cause(text.substringBefore('='), js("decodeURIComponent")(text.substringAfter('=')).unsafeCast<String>())
 
         /** The one in this page's address, if there is one. */
         fun fromLink(): Cause? {
             val given = js("new URLSearchParams(window.location.search)")
-            return listOf("for", "at").firstNotNullOfOrNull { word -> (given.get(word) as String?)?.trim()?.take(LONGEST)?.ifEmpty { null }?.let { Cause(word, it) } }
+            return listOf(FOR, AT).firstNotNullOfOrNull { word -> (given.get(word) as String?)?.trim()?.take(LONGEST)?.ifEmpty { null }?.let { Cause(word, it) } }
         }
     }
 }

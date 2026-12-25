@@ -17,6 +17,7 @@ class Frame(world: World) {
         val leap = b.leap
         val seen = b.seen
         val caughtAt = b.caughtAt
+        val lured = b.lured
         val usesLeft = b.usesLeft
         val matches = b.matches
         val nopeAt = b.nopeAt

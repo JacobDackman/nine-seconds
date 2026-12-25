@@ -19,7 +19,7 @@ private val POWERS = mapOf(
     Runner.SPAN to "Lays a bridge over a gap, for everyone.",
     Runner.BOLT to "Leaps ahead, over gaps too.",
     Runner.MIST to "Leaves fog. For 4 seconds, owls can’t see into it.",
-    Runner.JIG to "Leaves a dummy. For 4 seconds, owls stare at it.",
+    Runner.JIG to "Leaves a dummy. Owls stare at it for 4 seconds, so run!",
 )
 
 /** What the button does, in a word. */
@@ -83,7 +83,13 @@ class Screen(private val app: App) {
         click("share") { share() }
         click("keep") { keep() }
         click("film") { if (film == null) makeClip(app.kept!!) else keepFilm() }
-        click("mute") { app.sound.muted = !app.sound.muted }
+        // The click that wakes the sound must not turn it off again.
+        var waking = false
+        find("mute").addEventListener("pointerdown", { waking = find("mute").classList.contains("asleep") })
+        click("mute") {
+            if (!waking) app.sound.muted = !app.sound.muted
+            waking = false
+        }
         for (i in 1..2) click("side-$i") {
             app.side = i
             app.play()
@@ -111,7 +117,7 @@ class Screen(private val app: App) {
     /** Leaves for the title. In the middle of a game it takes a second press, for nobody wants to lose a run by a slip. */
     private fun leave() {
         val b = find("home")
-        val busy = app.place == App.Place.GAME && app.game?.warmUp == false && (app.game?.me != 0 || app.game?.phase != Game.Phase.READY)
+        val busy = app.place == App.Place.GAME && app.game?.warmUp == false && app.game?.phase != Game.Phase.SHOW && (app.game?.me != 0 || app.game?.phase != Game.Phase.READY)
         if (busy && !b.classList.contains("sure")) {
             b.classList.add("sure")
             window.setTimeout({ b.classList.remove("sure") }, 3000)
@@ -206,8 +212,10 @@ class Screen(private val app: App) {
                 game.again -> (if (lit == app.frame.map.lights.size - 1) "One lantern is" else "Two lanterns are") + " still dark across the gap."
                 game.over -> "Now five runners, nine lanterns, nine seconds."
                 game.warmUp -> "$me does it all again. Now you are ${next!!.label}."
+                game.news.dummy && game.news.out -> "$me’s dummy made the owl look there. Stay out of the light, even when you are done."
                 game.news.cost -> "$me’s lanterns went out. Stay out of the light, even when you are done."
                 game.news.out -> "Stay out of the light, even when you are done."
+                game.news.dummy -> "But $me’s dummy made an owl look at ${names(game.news.lost)}."
                 game.news.lost.isNotEmpty() -> "But this time an owl saw ${names(game.news.lost)}."
                 game.news.again.isNotEmpty() -> "${names(game.news.again)} got a little further. Then an owl saw them after all."
                 game.news.saved.isNotEmpty() -> "You saved ${names(game.news.saved)} from the owl!"
@@ -300,7 +308,7 @@ class Screen(private val app: App) {
         val on = app.booth.versus
         find("tally-$box").hidden = !on
         if (!on) return
-        val sums = List(2) { app.board.total(it + 1) }
+        val sums = List(2) { app.board.total(app.booth.sides[it]) }
         for (i in 0..1) say("tally-$box-$i", "${sums[i]} ${app.booth.sides[i]}")
         find("tally-$box").classList.toggle("long", app.booth.sides.sumOf { it.length } > LONG_NAMES)
         find("tally-$box").style.setProperty("--share", "${if (sums.sum() == 0) 50 else sums[0] * 100 / sums.sum()}%")
@@ -337,7 +345,7 @@ class Screen(private val app: App) {
             say("verdict", when (e.lights) {
                 LIGHTS -> if (e.replay.map == MAPS.lastIndex) "Cloud Nine is yours!" else "Cloud nine!"
                 in 7..8 -> "So close!"
-                in 4..6 -> "Good crew!"
+                in 5..6 -> "Good crew!"
                 0 -> "The owls win!"
                 else -> "One more go?"
             })
@@ -446,7 +454,7 @@ class Screen(private val app: App) {
     }
 
     private fun link(e: Entry): String {
-        val cause = app.cause(e)?.let { "?${it.word}=" + js("encodeURIComponent")(it.name).unsafeCast<String>().replace("%20", "+") }
+        val cause = app.cause(e)?.let { "?" + it.encode().replace("%20", "+") }
         return window.location.href.substringBefore('#').substringBefore('?') + cause.orEmpty() + "#" + e.code
     }
 
@@ -511,7 +519,7 @@ class Screen(private val app: App) {
         say("share", if (done) "Link copied" else "Couldn’t copy the link")
     }
 
-    private fun save() = download(Blob(arrayOf(app.board.table(app.booth.sides)), BlobPropertyBag("text/csv")), "nine-seconds.csv")
+    private fun save() = download(Blob(arrayOf(app.board.table()), BlobPropertyBag("text/csv")), "nine-seconds.csv")
 
     private fun download(what: Blob, name: String) {
         val a = document.createElement("a").asDynamic()
@@ -569,6 +577,7 @@ private class Staff(private val app: App, private val find: (String) -> HTMLElem
         find("staff-close").onclick = { close() }
         find("staff-back").onclick = { close() }
         key.oninput = { if (key.value == app.booth.lock) enter() }
+        for (sheet in listOf("staff", "staff-door")) for (e in listOf("pointerdown", "keydown", "input")) find(sheet).addEventListener(e, { wait() })
         clear.onclick = {
             if (clear.classList.contains("sure")) {
                 // Whoever pressed this by mistake still has every run in the table.
@@ -582,6 +591,7 @@ private class Staff(private val app: App, private val find: (String) -> HTMLElem
     fun open() {
         if (!app.mayHalt) return
         app.halted = true
+        wait()
         if (app.booth.lock.isEmpty()) return enter()
         key.value = ""
         find("staff-door").hidden = false
@@ -596,11 +606,13 @@ private class Staff(private val app: App, private val find: (String) -> HTMLElem
         for ((i, s) in sides.withIndex()) s.value = app.booth.sides[i]
         ask(false)
         find("staff").hidden = false
+        wait()
         roof.focus()
     }
 
     fun close() {
         app.halted = false
+        window.clearTimeout(away)
         if (!find("staff-door").hidden) {
             find("staff-door").hidden = true
             return
@@ -614,6 +626,14 @@ private class Staff(private val app: App, private val find: (String) -> HTMLElem
         app.home(fresh = true)
     }
 
+    private var away = 0
+
+    /** If whoever opened it has walked off, the booth goes on by itself. */
+    private fun wait() {
+        window.clearTimeout(away)
+        away = window.setTimeout({ close() }, if (find("staff-door").hidden) PANEL_IDLE else DOOR_IDLE)
+    }
+
     private fun ask(sure: Boolean) {
         clear.classList.toggle("sure", sure)
         clear.textContent = if (sure) "Yes, save the table and forget ${app.board.size} runs" else "Empty the board"
@@ -621,6 +641,10 @@ private class Staff(private val app: App, private val find: (String) -> HTMLElem
 
     private companion object {
         const val DAILY = "day"
+
+        /** Milliseconds without a touch before the code box and the panel close by themselves. */
+        const val DOOR_IDLE = 20_000
+        const val PANEL_IDLE = 120_000
     }
 }
 

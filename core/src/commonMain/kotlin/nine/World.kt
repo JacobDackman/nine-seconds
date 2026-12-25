@@ -41,6 +41,9 @@ class Body(val who: Int, start: Spot) {
     var caughtAt = -1
     val caught get() = caughtAt >= 0
 
+    /** It was a dummy that made the lookout look their way. */
+    var lured = false
+
     /** Ticks left in the air, or 0. */
     var leap = 0
     internal var leapX = 0
@@ -318,7 +321,7 @@ class World(val map: GameMap, private val tracks: List<Track>, private val promi
     private fun look() {
         if (asleep) return
         for ((i, l) in map.lookouts.withIndex()) {
-            val lure = decoys.lastOrNull { near(it.x, it.y, l.at.x, l.at.y, DECOY_RANGE) }
+            val lure = lure(l)
             val goal = if (lure != null) angleOf(lure.x - l.at.x, lure.y - l.at.y) else patrol(l, tick)
             heads[i] = (heads[i] + turnBetween(heads[i], goal).coerceIn(-HEAD_TURN, HEAD_TURN)).mod(CIRCLE)
         }
@@ -327,6 +330,7 @@ class World(val map: GameMap, private val tracks: List<Track>, private val promi
             b.seen = if (map.lookouts.indices.any { sees(it, b.x, b.y) }) b.seen + 1 else max(0, b.seen - 1)
             if (b.seen >= CATCH_TICKS) {
                 b.caughtAt = tick
+                b.lured = map.lookouts.indices.any { sees(it, b.x, b.y) && lure(map.lookouts[it]) != null }
                 for (i in takenBy.indices) if (takenBy[i] == b.who) {
                     takenAt[i] = -1
                     takenBy[i] = -1
@@ -336,6 +340,9 @@ class World(val map: GameMap, private val tracks: List<Track>, private val promi
             }
         }
     }
+
+    /** The dummy that a lookout stares at. */
+    private fun lure(l: Lookout) = decoys.lastOrNull { near(it.x, it.y, l.at.x, l.at.y, DECOY_RANGE) }
 
     private fun sees(lookout: Int, x: Int, y: Int): Boolean {
         val l = map.lookouts[lookout].at
