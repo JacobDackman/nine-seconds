@@ -1,6 +1,7 @@
 package nine.web
 
 import nine.GameMap
+import nine.TICKS_PER_SECOND
 import nine.Track
 import nine.World
 
@@ -11,6 +12,9 @@ class Reel(val map: GameMap, val tracks: List<Track>) {
     private var at = 0
     val frame get() = frames[at]
     val done get() = world.done
+
+    /** Nothing more to see: the nine seconds are up, or all nine have been lit for a while. */
+    val over get() = done || (last.asleep && last.tick > last.takenAt.max() + JOY_TICKS)
     val last get() = frames.last()
 
     /** The frame before the one on show. */
@@ -44,5 +48,8 @@ class Reel(val map: GameMap, val tracks: List<Track>) {
 
     companion object {
         const val TRAIL_TICKS = 6
+
+        /** How long everybody cheers after the ninth lantern. */
+        const val JOY_TICKS = 2 * TICKS_PER_SECOND
     }
 }

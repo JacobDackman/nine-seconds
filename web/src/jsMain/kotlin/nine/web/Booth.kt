@@ -29,6 +29,12 @@ class Booth {
     var sides: List<String>
         get() = List(2) { Store["$SIDE$it"].orEmpty() }
         set(value) = value.forEachIndexed { i, s -> Store["$SIDE$i"] = s.trim().ifEmpty { null } }
+    /** Opens the staff panel. Without one, anybody who finds the panel may use it. */
+    var lock: String
+        get() = Store[LOCK].orEmpty()
+        set(value) {
+            Store[LOCK] = value.trim().ifEmpty { null }
+        }
     val versus get() = sides.all { it.isNotEmpty() }
 
     private companion object {
@@ -36,5 +42,6 @@ class Booth {
         const val DAILY = "nine.daily"
         const val EVENT = "nine.event"
         const val SIDE = "nine.side"
+        const val LOCK = "nine.lock"
     }
 }

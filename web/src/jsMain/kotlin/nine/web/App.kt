@@ -7,7 +7,7 @@ import kotlin.random.Random
 
 /** Which screen is up, and what leads from one to the next. */
 class App {
-    enum class Place { TITLE, WATCH, SIDES, GAME, END }
+    enum class Place { TITLE, WATCH, KEEP, SIDES, GAME, END }
 
     val input = Input()
     val sound = Sound()
@@ -22,10 +22,17 @@ class App {
         private set
     private var resultAge = 0
 
+    /** The run on the page with the picture: the one just played, or the one a link brought. */
+    val kept get() = if (place == Place.KEEP) guest else result
+
     /** The run a visitor's link brought along. */
     var guest = fromLink()
         private set
     var map = guest?.replay?.map ?: rooftop()
+        private set
+
+    /** A link came with something after the # that is no run. */
+    var broken = guest == null && window.location.hash.length > 1
         private set
 
     /** The day the rooftop was chosen for. */
@@ -66,10 +73,17 @@ class App {
     var halted = false
     private var steered = false
 
+    /** Somebody wants to leave with the gamepad. */
+    var onBack = {}
+
+    /** How long the score has been up, from 0 to 1: a button counts from 1 on, for the first presses are left over from the game. */
+    val patience get() = (pause.toDouble() / PATIENCE_TICKS).coerceAtMost(1.0)
+
     init {
         if (place == Place.TITLE) build(1)
         window.addEventListener("hashchange", {
             fromLink()?.let {
+                broken = false
                 guest = it
                 map = it.replay.map
                 game = null
@@ -86,6 +100,7 @@ class App {
 
     /** A press on the title: choose a side first if two teams are up. */
     fun play() {
+        broken = false
         if (booth.versus && place != Place.SIDES) {
             game = null
             place = Place.SIDES
@@ -142,11 +157,31 @@ class App {
         rest(Place.WATCH, proof(), asked = true)
     }
 
+    /** The run a link brought, as a picture and a clip to keep. */
+    fun keep() {
+        if (guest == null) return
+        game = null
+        place = Place.KEEP
+        pause = 0
+    }
+
+    /** On, as fast as the game allows: past the warm-up, the replay or the score. */
+    private fun skip() {
+        val g = game
+        when {
+            place == Place.END -> if (shouldGoOn) goOn() else play()
+            place != Place.GAME || g == null -> play()
+            g.warmUp -> begin()
+            g.lastWord -> g.go()
+            else -> g.skip()
+        }
+    }
+
     fun rename() {
         val r = result ?: return
         board.remove(r)
         crew = Random.nextInt(Crews.COUNT)
-        result = board.add(Replay(r.replay.map, crew, r.replay.tracks, r.replay.side))
+        result = board.add(Replay(r.replay.map, crew, r.replay.tracks, r.replay.side), r.before + r.code)
     }
 
     fun clear() {
@@ -158,6 +193,8 @@ class App {
     fun tick() {
         input.read()
         if (halted) return
+        if (input.back) return onBack()
+        if (input.start) return skip()
         if (result != null && place != Place.END && ++resultAge > KEEP_SECONDS * TICKS_PER_SECOND) {
             result = null
             if (place == Place.TITLE || place == Place.WATCH) known = false
@@ -174,11 +211,12 @@ class App {
                 }
                 if (input.pressed) play() else if (++pause > SIDES_SECONDS * TICKS_PER_SECOND) home(fresh = true)
             }
+            // On somebody's own phone nothing is in a hurry.
+            Place.KEEP -> {}
             Place.GAME -> repeat(if (game!!.hurry) HURRY else 1) { gameTick() }
             Place.END -> {
                 pause++
-                // The first presses are left over from the game.
-                if (input.pressed && pause > PATIENCE_TICKS) if (shouldGoOn) goOn() else play()
+                if (input.pressed && patience >= 1) if (shouldGoOn) goOn() else play()
                 else if (pause > END_SECONDS * TICKS_PER_SECOND) home(fresh = true)
             }
         }
@@ -215,12 +253,14 @@ class App {
 
     /** The title and the best run take turns. */
     private fun backdropTick() {
-        if (!reel.done) {
-            repeat(if (place == Place.TITLE) BUILD_SPEED else 1) { if (!reel.done) reel.advance() }
+        if (!reel.over) {
+            repeat(if (place == Place.TITLE) BUILD_SPEED else 1) { if (!reel.over) reel.advance() }
             // A booth's own best run plays without sound, over and over.
             if (place == Place.WATCH && asked) sound.hear(reel.frame)
         } else if (++pause > PAUSE_TICKS) {
             if (place == Place.TITLE && shown < backdrop.replay.tracks.size) return build(shown + 1)
+            // Whoever scanned a run has seen it now, and may want to have it.
+            if (place == Place.WATCH && asked && backdrop === guest) return keep()
             if (place == Place.TITLE && guest == null && day != Board.today()) home()
             else rest(if (place == Place.TITLE) Place.WATCH else Place.TITLE)
         }
@@ -258,7 +298,7 @@ class App {
 
         /** Ticks for one while the title builds a run up. */
         const val BUILD_SPEED = 3
-        const val PATIENCE_TICKS = 5 * TICKS_PER_SECOND / 2
+        const val PATIENCE_TICKS = 4 * TICKS_PER_SECOND
 
         /** Ticks for one while a runner has nothing left to do. */
         const val HURRY = 4

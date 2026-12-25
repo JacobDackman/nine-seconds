@@ -2,11 +2,10 @@ package nine.web
 
 import kotlinx.browser.window
 import nine.TICKS_PER_SECOND
-import nine.TURN_TICKS
 import org.w3c.files.Blob
 
 /**
- * Films a run as it is drawn in light, for posting: all nine seconds, then the finished picture. The browser can only
+ * Films a run as it is drawn in light, for posting: the run until a moment after the ninth lantern, then the finished picture. The browser can only
  * record as fast as people watch, so this starts by itself behind the score and [done] is called when it is ready.
  */
 class Clip private constructor(private val poster: Poster, private val lights: Int, private val type: String, sound: Sound, private val done: (Blob) -> Unit) {
@@ -55,16 +54,16 @@ class Clip private constructor(private val poster: Poster, private val lights: I
         if (recorder.state == "inactive") recorder.start()
         drawn = time
         val now = ((time - began) * TICKS_PER_SECOND).toInt()
-        while (tick < TURN_TICKS && tick < now) {
+        while (tick < poster.length && tick < now) {
             band?.hear(poster.at(++tick))
-            if (tick == TURN_TICKS) band?.end(lights)
+            if (tick == poster.length) band?.end(lights)
         }
-        if (tick < TURN_TICKS) poster.watch(pen, tick) else {
+        if (tick < poster.length) poster.watch(pen, tick) else {
             pen.globalAlpha = 0.2
             pen.drawImage(still, 0.0, 0.0)
             pen.globalAlpha = 1.0
         }
-        progress = now.toDouble() / (TURN_TICKS + STILL_TICKS)
+        progress = now.toDouble() / (poster.length + STILL_TICKS)
         if (progress >= 1) stop()
         return true
     }
@@ -90,10 +89,16 @@ class Clip private constructor(private val poster: Poster, private val lights: I
         /** What phones and networks take first. */
         private val TYPES = listOf("video/mp4;codecs=avc1.42E01F,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm", "video/mp4")
 
+        private val type = TYPES.firstOrNull { t ->
+            val maker = window.asDynamic().MediaRecorder
+            maker != undefined && maker.isTypeSupported(t) as Boolean
+        }
+
+        /** Whether this browser can film. */
+        val possible get() = type != null
+
         /** Starts filming [run], if this browser can. */
         fun of(run: Entry, stage: Stage, code: org.w3c.dom.HTMLCanvasElement?, sound: Sound, done: (Blob) -> Unit): Clip? {
-            val maker = window.asDynamic().MediaRecorder
-            val type = if (maker == undefined) null else TYPES.firstOrNull { maker.isTypeSupported(it) as Boolean }
             return try {
                 type?.let { Clip(Poster(run, stage, code, SIZE), run.lights, it, sound, done) }
             } catch (_: Throwable) {

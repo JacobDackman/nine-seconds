@@ -13,7 +13,8 @@ import nine.World
 import java.io.File
 import java.util.Locale
 
-private const val USAGE = """lab people [map ...]      how simulated people score on each rooftop
+private const val USAGE = """lab people [map or file ...]
+                             how simulated people score on each rooftop
 lab prove <file> <seconds> [map ...]
                              search perfect runs and write them to a file, with the known ones for the other rooftops
 lab needs <seconds> [map ...]
@@ -24,7 +25,7 @@ lab codes                    print QR codes of the lines on standard input"""
 
 fun main(args: Array<String>) {
     when (args.firstOrNull()) {
-        "people" -> people(args.drop(1).map { it.toInt() }.ifEmpty { MAPS.indices.toList() })
+        "people" -> people(args.drop(1).map { a -> a.toIntOrNull()?.let { MAPS[it] } ?: drawn(File(a)) }.ifEmpty { MAPS })
         "prove" -> prove(File(args[1]), args[2].toInt(), args.drop(3).map { it.toInt() }.ifEmpty { MAPS.indices.toList() })
         "needs" -> needs(args[1].toInt() * 1000L, args.drop(2).map { MAPS[it.toInt()] }.ifEmpty { MAPS })
         "try" -> needs(args[1].toInt() * 1000L, args.drop(2).map { drawn(File(it)) })
@@ -74,9 +75,9 @@ private const val STARTS = 4
 /** How often that is tried for a rooftop that is hard to win with everybody. */
 private const val ROUNDS = 6
 
-private fun people(maps: List<Int>) = each(maps) { m ->
-    MAPS[m].name + listOf(2 to 100, 6 to 40).joinToString("") { (ideas, games) ->
-        val solver = Solver(MAPS[m], seed = ideas)
+private fun people(maps: List<GameMap>) = each(maps) { map ->
+    map.name + listOf(2 to 100, 6 to 40).joinToString("") { (ideas, games) ->
+        val solver = Solver(map, seed = ideas)
         val worlds = List(games) { solver.person(ideas) }
         val scores = worlds.map { it.lightsTaken }
         val spread = (1..LIGHTS).joinToString("") { n -> "%5d%%".format(scores.count { it == n } * 100 / games) }

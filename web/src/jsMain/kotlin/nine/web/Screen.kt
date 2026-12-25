@@ -56,6 +56,9 @@ class Screen(private val app: App) {
         click("again") { app.play() }
         click("next") { app.goOn() }
         click("home") { leave() }
+        app.onBack = { leave() }
+        click("dare") { app.play() }
+        click("have") { app.keep() }
         // The picture itself starts the game too, so a tap anywhere on a scanned link works.
         find("watch").onclick = { app.play() }
         var held = 0
@@ -70,7 +73,7 @@ class Screen(private val app: App) {
         click("after") { app.pick(app.map + 1) }
         click("share") { share() }
         click("keep") { keep() }
-        click("film") { keepFilm() }
+        click("film") { if (film == null) makeClip(app.kept!!) else keepFilm() }
         click("mute") { app.sound.muted = !app.sound.muted }
         for (i in 1..2) click("side-$i") {
             app.side = i
@@ -78,7 +81,7 @@ class Screen(private val app: App) {
         }
         window.addEventListener("keydown", { e ->
             e as KeyboardEvent
-            if (e.target is HTMLInputElement) return@addEventListener
+            if (e.target is HTMLInputElement && e.code != "Escape") return@addEventListener
             when (e.code) {
                 "Escape" -> if (app.halted) staff.close() else leave()
                 "KeyR" -> app.game?.redo()
@@ -103,7 +106,8 @@ class Screen(private val app: App) {
 
     fun show(time: Double) {
         val game = app.game
-        root.dataset["phase"] = if (app.place == App.Place.GAME) game!!.phase.name.lowercase() else app.place.name.lowercase()
+        root.dataset["phase"] = if (app.place == App.Place.GAME) game!!.phase.name.lowercase() else if (app.place == App.Place.KEEP) "end" else app.place.name.lowercase()
+        root.classList.toggle("kept", app.place == App.Place.KEEP)
         root.dataset["with"] = app.input.kind.name.lowercase()
         val f = app.frame
         root.classList.toggle("warm", game?.warmUp == true)
@@ -118,7 +122,8 @@ class Screen(private val app: App) {
             names = game?.phase == Game.Phase.SHOW || app.place == App.Place.WATCH, earlier = game?.takeIf { it.slow }?.earlier, part = game?.part ?: 1.0, best = game?.best ?: -1)
         find("mute").classList.toggle("off", app.sound.muted)
         status(f, game)
-        if (app.place != App.Place.END) {
+        if (app.place != App.Place.END && app.place != App.Place.KEEP) {
+            seen -= "end"
             clip?.stop()
             clip = null
         }
@@ -130,7 +135,7 @@ class Screen(private val app: App) {
                 call(game!!)
                 if (game.me >= 0) card(game)
             }
-            App.Place.END -> end(time)
+            App.Place.END, App.Place.KEEP -> end(time)
         }
     }
 
@@ -198,6 +203,7 @@ class Screen(private val app: App) {
                 else -> ""
             })
         }
+        say("skip", if (app.input.kind == Input.Kind.PAD) "Start: skip" else "Skip")
         find("go").hidden = !(on && game.lastWord)
         val mayRedo = game.mayRedo && game.phase != Game.Phase.PLAY
         find("redo").hidden = !mayRedo
@@ -243,7 +249,7 @@ class Screen(private val app: App) {
 
     private fun title() {
         val lit = app.frame.takenAt.count { it >= 0 }
-        say("loop", (if (app.shown == 1) "1 runner, " else "${app.shown} runners, ") + if (lit == 1) "1 lantern" else "$lit lanterns")
+        say("loop", if (app.broken) "That code is damaged. Scan it again." else (if (app.shown == 1) "1 runner, " else "${app.shown} runners, ") + if (lit == 1) "1 lantern" else "$lit lanterns")
         say("rooftop", MAPS[app.map].name)
         find("rooftops").hidden = app.booth.map != null
         say("event", app.booth.event.ifEmpty { "Best crews" })
@@ -272,7 +278,7 @@ class Screen(private val app: App) {
         find("tally-$box").hidden = !on
         if (!on) return
         val sums = List(2) { app.board.total(it + 1) }
-        for (i in 0..1) say("tally-$box-$i", "${app.booth.sides[i]} ${sums[i]}")
+        for (i in 0..1) say("tally-$box-$i", "${sums[i]} ${app.booth.sides[i]}")
         find("tally-$box").style.setProperty("--share", "${if (sums.sum() == 0) 50 else sums[0] * 100 / sums.sum()}%")
     }
 
@@ -293,61 +299,77 @@ class Screen(private val app: App) {
             else -> "Best run here."
         })
         say("beat", if (app.perfect) "Play" else "Beat it")
+        find("have").hidden = app.guest == null || app.backdrop !== app.guest
     }
 
     private fun end(time: Double) {
-        val e = app.result ?: return
+        val e = app.kept ?: return
         tally(2)
+        for (id in listOf("next", "again")) find(id).style.setProperty("--ready", "${(app.patience * 100).toInt()}%")
         changed("end", e.code) {
             say("score", "${e.lights} of $LIGHTS")
             say("verdict", when (e.lights) {
                 LIGHTS -> if (e.replay.map == MAPS.lastIndex) "Cloud Nine is yours!" else "Cloud nine!"
-                in 7..8 -> "So close."
-                in 4..6 -> "Good crew."
-                else -> "The owls had a nice day."
+                in 7..8 -> "So close!"
+                in 4..6 -> "Good crew!"
+                0 -> "The owls win!"
+                else -> "One more go?"
             })
-            say("crew", "Crew: ${e.crew}")
+            say("crew", e.crew)
             val rank = app.board.best(e.replay.map).indexOfFirst { it.code == e.code } + 1
             val caught = app.frame.runners.filter { it.caughtAt >= 0 }.map { Runner.entries[it.who].label }
             val goal = app.target
             say("detail", listOfNotNull(
                 when {
                     goal == null -> null
+                    !e.beats(goal) && !goal.beats(e) -> "As good as the best so far."
                     goal.crew == e.crew -> if (e.beats(goal)) "Better than your last run!" else "Your last run was better."
                     e.beats(goal) -> if (e.lights == goal.lights) "You were faster than ${goal.crew}!" else "You beat ${goal.crew}!"
                     else -> "${goal.crew} still lead with ${goal.lights}" + if (goal.lights == e.lights) ", only faster." else "."
                 },
                 if (rank == 1) "Best run on ${MAPS[e.replay.map].name} today." else "Number $rank on ${MAPS[e.replay.map].name} today.",
                 if (e.lights == LIGHTS) "${seconds(e.left)}\u00a0s left on the clock." else null,
-                if (caught.isEmpty()) null else "Caught: ${names(caught)}.",
+                if (caught.isEmpty() || goal != null) null else "Caught: ${names(caught)}.",
             ).joinToString(" "))
             find("perfect").hidden = e.lights == LIGHTS
             find("next").hidden = !app.mayGoOn
-            say("next", (if (e.replay.map == MAPS.lastIndex) "Back to " else "Next: ") + MAPS[(e.replay.map + 1) % MAPS.size].name)
+            say("next", if (!app.shouldGoOn) "Next rooftop" else (if (e.replay.map == MAPS.lastIndex) "Back to " else "Next: ") + MAPS[(e.replay.map + 1) % MAPS.size].name)
             find("next").className = if (app.shouldGoOn) "big" else "plain"
             find("again").className = if (app.shouldGoOn) "plain" else "big"
             find("end").scrollTop = 0.0
             say("share", "Share")
             say("keep", "Save picture")
+            say("dare-crew", e.crew)
+            say("dare-score", "${e.lights} of $LIGHTS")
             code(e, find("code") as HTMLCanvasElement)
             val small = canvas(1, 1).also { code(e, it, 1) }.takeIf { it.width > 1 }
             shot = Poster(e, stage, small).let { p -> canvas(p.width, p.height).also { p.finish(it.pen()) } }
             hang(shot!!)
             // Ready before it is asked for: a share sheet only opens straight from a press.
             shot!!.toBlob({ picture = it }, "image/png")
+            badge = small
             film = null
             clip?.stop()
-            clip = Clip.of(e, stage, small, app.sound) {
-                film = it
-                say("film-text", "Save clip")
-            }
-            find("film").hidden = clip == null
-            say("film-text", "Making a clip")
+            clip = null
+            find("film").hidden = !Clip.possible
+            // A page that nobody has touched yet has no sound to film.
+            if (app.place == App.Place.END) makeClip(e) else say("film-text", "Make a clip")
         }
         // The picture on the page comes about once more while it is being filmed.
         clip?.let { if (it.show(time)) hang(if (it.progress < 1) it.canvas else shot!!) }
         find("film").style.setProperty("--held", "${((clip?.progress ?: 0.0) * 100).toInt().coerceAtMost(100)}%")
-        (find("film") as HTMLButtonElement).disabled = film == null
+        (find("film") as HTMLButtonElement).disabled = film == null && clip != null
+    }
+
+    private fun makeClip(e: Entry) {
+        if (clip != null) return
+        app.sound.ready()
+        clip = Clip.of(e, stage, badge, app.sound) {
+            film = it
+            say("film-text", "Save clip")
+        }
+        if (clip == null) find("film").hidden = true
+        say("film-text", "Making a clip")
     }
 
     /** Puts a picture in the frame beside the score. */
@@ -363,25 +385,30 @@ class Screen(private val app: App) {
     private var shot: HTMLCanvasElement? = null
     private var picture: Blob? = null
 
+    /** Its code, small enough for the corner of the picture. */
+    private var badge: HTMLCanvasElement? = null
+
     /** The run as a short film, once it is made. */
     private var clip: Clip? = null
     private var film: Blob? = null
 
     private fun keepFilm() {
-        val e = app.result ?: return
+        val e = app.kept ?: return
         val what = film ?: return
         val name = "nine-seconds-${e.lights}-of-$LIGHTS.${if (what.type == "video/mp4") "mp4" else "webm"}"
-        // A phone keeps films from its share sheet, not from a download.
-        if (app.input.kind != Input.Kind.TOUCH || !send(what, name)) {
-            download(what, name)
-            say("film-text", "Saved")
-        }
+        if (toPhone(what, name)) say("film-text", "Saved")
+    }
+
+    /** A phone keeps pictures and films from its share sheet, not from a download. True if it was a download. */
+    private fun toPhone(what: Blob, name: String): Boolean {
+        if (app.input.kind == Input.Kind.TOUCH && send(what, name)) return false
+        download(what, name)
+        return true
     }
 
     private fun keep() {
-        val e = app.result ?: return
-        download(picture ?: return, "nine-seconds-${e.lights}-of-$LIGHTS.png")
-        say("keep", "Saved")
+        val e = app.kept ?: return
+        if (toPhone(picture ?: return, "nine-seconds-${e.lights}-of-$LIGHTS.png")) say("keep", "Saved")
     }
 
     private fun link(e: Entry) = window.location.href.substringBefore('#').substringBefore('?') + "#" + e.code
@@ -404,7 +431,7 @@ class Screen(private val app: App) {
     }
 
     private fun share() {
-        val e = app.result ?: return
+        val e = app.kept ?: return
         val said = "${e.crew} lit ${e.lights} of $LIGHTS lanterns in nine seconds. Can your crew beat it?"
         val nav = window.navigator.asDynamic()
         try {
@@ -477,6 +504,8 @@ class Screen(private val app: App) {
 
     private fun click(id: String, then: () -> Unit) {
         find(id).onclick = {
+            // The picture behind some of the buttons is one too.
+            it.stopPropagation()
             then()
             (document.activeElement as? HTMLElement)?.blur()
         }
@@ -492,12 +521,16 @@ private class Staff(private val app: App, private val find: (String) -> HTMLElem
     private val event = find("staff-event") as HTMLInputElement
     private val sides = List(2) { find("staff-side-$it") as HTMLInputElement }
     private val clear = find("staff-clear")
+    private val lock = find("staff-lock") as HTMLInputElement
+    private val key = find("staff-key") as HTMLInputElement
 
     init {
         roof.innerHTML = "<option value=\"\">Start on ${MAPS[0].name}</option><option value=\"$DAILY\">Another one every day</option>" +
             MAPS.withIndex().joinToString("") { (i, m) -> "<option value=\"$i\">Only ${m.name}</option>" }
         find("staff-save").onclick = { save() }
         find("staff-close").onclick = { close() }
+        find("staff-back").onclick = { close() }
+        key.oninput = { if (key.value == app.booth.lock) enter() }
         clear.onclick = {
             if (clear.classList.contains("sure")) {
                 // Whoever pressed this by mistake still has every run in the table.
@@ -511,6 +544,15 @@ private class Staff(private val app: App, private val find: (String) -> HTMLElem
     fun open() {
         if (!app.mayHalt) return
         app.halted = true
+        if (app.booth.lock.isEmpty()) return enter()
+        key.value = ""
+        find("staff-door").hidden = false
+        key.focus()
+    }
+
+    private fun enter() {
+        find("staff-door").hidden = true
+        lock.value = app.booth.lock
         roof.value = app.booth.map?.toString() ?: if (app.booth.daily) DAILY else ""
         event.value = app.booth.event
         for ((i, s) in sides.withIndex()) s.value = app.booth.sides[i]
@@ -520,12 +562,17 @@ private class Staff(private val app: App, private val find: (String) -> HTMLElem
     }
 
     fun close() {
+        app.halted = false
+        if (!find("staff-door").hidden) {
+            find("staff-door").hidden = true
+            return
+        }
+        app.booth.lock = lock.value
         app.booth.map = roof.value.toIntOrNull()
         app.booth.daily = roof.value == DAILY
         app.booth.event = event.value
         app.booth.sides = sides.map { it.value }
         find("staff").hidden = true
-        app.halted = false
         app.home(fresh = true)
     }
 

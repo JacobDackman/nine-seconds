@@ -28,6 +28,13 @@ class Input {
     var pressed = false
         private set
 
+    /** The small buttons in the middle of a gamepad went down since the last [read]: on, and out. */
+    var start = false
+        private set
+    var back = false
+        private set
+    private var small = false
+
     private val keys = mutableSetOf<String>()
     private var tapped = false
     private var stick: Stick? = null
@@ -103,6 +110,8 @@ class Input {
                 dy = it.dy
             }
         }
+        var on = false
+        var out = false
         for (p in gamepads()) {
             if (p == null) continue
             val held = p.buttons.unsafeCast<Array<dynamic>>()
@@ -119,11 +128,19 @@ class Input {
                 dy = y
                 kind = Kind.PAD
             }
-            if (held.indices.any { it !in 12..15 && held[it].pressed as Boolean }) {
+            if (held.size > START) {
+                out = out || held[BACK].pressed as Boolean
+                on = on || held[START].pressed as Boolean
+            }
+            if (held.indices.any { it !in 12..15 && it != BACK && it != START && held[it].pressed as Boolean }) {
                 button = true
                 kind = Kind.PAD
             }
         }
+        start = on && !small
+        back = out && !small
+        small = on || out
+        if (small) kind = Kind.PAD
         val to = if (dx == 0.0 && dy == 0.0) 0 else steady(atan2(dy, dx) * WAYS / (2 * PI))
         // Starting and stopping happen at once. A turn waits a moment for the one before, or a shaky stick makes a run too long for its code.
         age++
@@ -157,6 +174,10 @@ class Input {
 
     private companion object {
         const val TURN_REST = 4
+
+        /** Where every gamepad that browsers know has these two. */
+        const val BACK = 8
+        const val START = 9
 
         /** A stick that has been pushed counts until it is almost back in the middle. */
         const val LET_GO = 0.25

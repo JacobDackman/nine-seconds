@@ -23,6 +23,17 @@ class ReplayTest {
     }
 
     @Test
+    fun aLinkNeverEndsInASignThatChatsLeaveOut() = repeat(200) {
+        assertTrue(some().encode().last().isLetterOrDigit())
+    }
+
+    @Test
+    fun everyCrewNameFitsIntoTheCode() {
+        assertEquals(1 shl Replay.CREW_BITS, Crews.COUNT)
+        assertEquals(Crews.COUNT, (0 until Crews.COUNT).map { Crews.name(it) }.toSet().size)
+    }
+
+    @Test
     fun aDamagedRunIsTurnedDownOrStillReadsAsARun() {
         val text = some().encode()
         var passed = 0

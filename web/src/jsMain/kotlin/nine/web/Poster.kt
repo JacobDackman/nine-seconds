@@ -54,6 +54,9 @@ class Poster(private val run: Entry, private val stage: Stage, private val code:
         paint(on, f, paths, "${f.takenAt.count { it >= 0 }} lit, ${seconds(TURN_TICKS - 1 - if (f.asleep) f.takenAt.max() else minOf(tick, TURN_TICKS - 1))} s left", live = true)
     }
 
+    /** Ticks worth filming. */
+    val length = if (reel.last.asleep) minOf(TURN_TICKS, reel.last.takenAt.max() + Reel.JOY_TICKS) else TURN_TICKS
+
     fun at(tick: Int): Frame {
         reel.windTo(tick)
         return reel.frame

@@ -79,6 +79,7 @@
   <section id="watch">
     <p><b id="banner-crew"></b> <span id="banner-score"></span> <span id="banner-dare"></span></p>
     <button id="beat" class="big" type="button">Beat it</button>
+    <button id="have" class="plain" type="button" hidden>Keep this run</button>
   </section>
   <section id="end" aria-live="polite">
     <div class="sheet">
@@ -87,15 +88,16 @@
       <p class="crew"><b id="crew"></b> <button id="rename" class="plain" type="button">Another name</button></p>
       <p id="detail"></p>
       <p id="tally-2" class="tally"><b id="tally-2-0"></b><b id="tally-2-1"></b></p>
-      <button id="next" class="big" type="button" hidden></button>
       <button id="again" class="big" type="button">Play again</button>
-      <button id="perfect" class="plain" type="button">See a perfect run</button>
+      <div id="more"><button id="next" class="big" type="button" hidden></button> <button id="perfect" class="plain" type="button">A perfect run</button></div>
     </div>
     <div class="sheet" id="take">
       <canvas id="photo" role="img" aria-label="A picture of this run: the paths of all five runners, drawn as light"></canvas>
       <div>
         <canvas id="code" role="img" aria-label="QR code with a link to this run"></canvas>
-        <p>Scan it to take your run home.</p>
+        <p id="scan">Scan it to take your run, the picture and a clip home.</p>
+        <p id="theirs"><b id="dare-crew"></b> <b id="dare-score"></b></p>
+        <button id="dare" class="big" type="button">Beat it</button>
         <div><button id="share" class="plain" type="button">Share</button> <button id="keep" class="plain" type="button">Save picture</button> <button id="film" class="plain" type="button" hidden><span id="film-text"></span></button></div>
       </div>
     </div>
@@ -104,12 +106,17 @@
     <button id="home" class="plain" type="button" aria-label="Leave"><svg viewBox="0 0 24 24"><path d="M3.5 11.5L12 4.500l8.500 7M6 10v9.500h12V10M10 19.500v-5h4v5"/></svg></button>
     <button id="mute" class="plain" type="button" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.500-4H4z"/><path class="on" d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
   </menu>
+  <div id="staff-door" class="sheet" hidden role="dialog" aria-label="Code for the staff panel">
+    <label>Code <input id="staff-key" type="password" maxlength="12" autocomplete="off"></label>
+    <button id="staff-back" class="plain" type="button">Back</button>
+  </div>
   <div id="staff" class="sheet" hidden role="dialog" aria-label="For the booth staff">
     <h2>For the booth staff</h2>
     <label>Rooftop <select id="staff-roof"></select></label>
     <label>Title of the board <input id="staff-event" maxlength="28" placeholder="Best crews"></label>
     <label>Crews can play for <input id="staff-side-0" maxlength="14" placeholder="first team"></label>
     <label>or for <input id="staff-side-1" maxlength="14" placeholder="second team"></label>
+    <label>Lock this panel with <input id="staff-lock" maxlength="12" placeholder="no code" autocomplete="off"></label>
     <p>
       <button id="staff-save" class="plain" type="button">Save all runs as a table</button>
       <button id="staff-clear" class="plain" type="button">Empty the board</button>

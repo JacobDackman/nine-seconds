@@ -33,15 +33,20 @@ class Replay(val map: Int, val crew: Int, val tracks: List<Track>, val side: Int
             }
         }
         val bytes = out.toBytes()
-        return Text41.encode(bytes + checksum(bytes))
+        val text = Text41.encode(bytes + checksum(bytes))
+        // Chat programs leave a sign at the end of a link out of it.
+        return if (text.last().isLetterOrDigit()) text else text + END
     }
 
     companion object {
         private const val VERSION = 1
         const val CREW_BITS = 12
+        private const val END = 'Z'
 
         /** Reads a run back. Null if the text isn't one, or was damaged on the way. */
-        fun decode(text: String): Replay? {
+        fun decode(text: String): Replay? = whole(text) ?: if (text.endsWith(END)) whole(text.dropLast(1)) else null
+
+        private fun whole(text: String): Replay? {
             val all = Text41.decode(text) ?: return null
             if (all.size < 4) return null
             val bytes = all.copyOf(all.size - 1)

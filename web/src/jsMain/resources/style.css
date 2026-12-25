@@ -123,6 +123,7 @@ nav span { width: calc(var(--u) * 18.5); white-space: nowrap; font-size: calc(va
 #rooftops { margin-right: max(calc(var(--u) * 5), var(--corner, 0px)); }
 nav button { font-size: calc(var(--u) * 2.8); padding: calc(var(--u) * .4) calc(var(--u) * 1.4) calc(var(--u) * .7); background: var(--paper); box-shadow: none; }
 
+#watch:has(#have:not([hidden])) { padding-right: calc(var(--u) * 7); }
 #watch { cursor: pointer; align-items: end; justify-content: center; gap: calc(var(--u) * 2); padding-bottom: calc(var(--u) * 1.2); }
 #watch p { font-size: calc(var(--u) * 2.2); font-weight: 800; padding: calc(var(--u) * 1.1) calc(var(--u) * 2.4); }
 #watch b, #watch #banner-score { font: 400 calc(var(--u) * 2.8)/1 "Lilita One"; }
@@ -130,11 +131,23 @@ nav button { font-size: calc(var(--u) * 2.8); padding: calc(var(--u) * .4) calc(
 
 #end { padding-right: calc(var(--u) * 1.4); align-items: center; justify-content: center; gap: calc(var(--u) * 1.6); background: rgb(140 210 245 / .62); text-align: center; }
 .sheet { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 1.5); padding: calc(var(--u) * 2.6) calc(var(--u) * 3); min-height: calc(var(--u) * 41); box-shadow: 0 calc(var(--u) * .7) 0 var(--ink); }
-#score { font-size: calc(var(--u) * 11); color: var(--glow); -webkit-text-stroke: calc(var(--u) * 1.4) var(--ink); paint-order: stroke fill; }
+#score { font-size: calc(var(--u) * 9.6); color: var(--glow); -webkit-text-stroke: calc(var(--u) * 1.4) var(--ink); paint-order: stroke fill; }
 #verdict { font-size: calc(var(--u) * 3.6); }
 .crew { font-size: calc(var(--u) * 2.4); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: calc(var(--u) * 1.2); }
 #detail { max-width: 30ch; font-size: calc(var(--u) * 1.8); }
-#end > .sheet:first-child { width: calc(var(--u) * 31); padding-inline: calc(var(--u) * 1.6); }
+#end > .sheet:first-child { width: calc(var(--u) * 31); padding: calc(var(--u) * 1.8) calc(var(--u) * 1.6); gap: calc(var(--u) * 1.2); }
+/* A button on a gamepad or a key counts once this has filled up. */
+#end .big { --ready: 100%; background: linear-gradient(90deg, var(--glow) var(--ready), #fff0b8 var(--ready)); }
+#more { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * .8); width: 100%; }
+#more:has(#next.big) { flex-direction: column; align-items: center; }
+#more #next.plain { width: auto; font-size: calc(var(--u) * 1.6); padding-inline: calc(var(--u) * 1.2); }
+#theirs, #dare { display: none; }
+/* A run that came with a link: nothing but the picture, and what to do with it. */
+.kept #end > .sheet:first-child, .kept #scan { display: none; }
+.kept #theirs { display: block; font: 400 calc(var(--u) * 2.6)/1.15 "Lilita One"; }
+.kept #theirs b { font-weight: 400; }
+.kept #dare-score { color: #d1501f; }
+.kept #dare { display: block; width: 100%; }
 #take { flex-direction: row; gap: calc(var(--u) * 2.4); padding: calc(var(--u) * 2); }
 #take > div { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1.6); width: calc(var(--u) * 21); }
 #film { --held: 0%; background: linear-gradient(90deg, var(--glow) var(--held), #fff var(--held)); }
@@ -153,8 +166,9 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
 #mute.off path:last-child { stroke: var(--danger); }
 #mute:not(.off) .off, #mute.off .on { display: none; }
 #staff { position: fixed; inset: 0; margin: auto; width: fit-content; height: fit-content; min-height: 0; align-items: stretch; box-shadow: 0 0 0 100vmax rgb(27 33 64 / .5); z-index: 3; }
-#staff label { display: flex; justify-content: space-between; align-items: center; gap: calc(var(--u) * 2); font-weight: 800; }
-#staff :is(input, select) { width: calc(var(--u) * 24); font: 600 calc(var(--u) * 1.7)/1 Figtree; color: var(--ink); padding: calc(var(--u) * .7); background: #fff; border: calc(var(--u) * .22) solid var(--ink); border-radius: calc(var(--u) * .7); user-select: text; -webkit-user-select: text; }
+#staff-door { position: fixed; inset: 0; margin: auto; width: fit-content; height: fit-content; min-height: 0; box-shadow: 0 0 0 100vmax rgb(27 33 64 / .5); z-index: 3; }
+:is(#staff, #staff-door) label { display: flex; justify-content: space-between; align-items: center; gap: calc(var(--u) * 2); font-weight: 800; }
+:is(#staff, #staff-door) :is(input, select) { width: calc(var(--u) * 24); font: 600 calc(var(--u) * 1.7)/1 Figtree; color: var(--ink); padding: calc(var(--u) * .7); background: #fff; border: calc(var(--u) * .22) solid var(--ink); border-radius: calc(var(--u) * .7); user-select: text; -webkit-user-select: text; }
 #staff p { display: flex; gap: calc(var(--u) * 1); }
 #home.sure { width: auto; padding: 0 calc(var(--u) * 1.4) !important; background: var(--danger); color: #fff; justify-self: end; margin-left: auto; }
 #home.sure svg { display: none; }
@@ -200,7 +214,7 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
 /* Nobody scans the phone in their own hand. */
 @media (pointer: coarse) and (max-width: 1000px) {
   #take { min-height: 0; }
-  #code, #take p, #aside #last { display: none; }
+  #code, #scan, #aside #last { display: none; }
   #score { font-size: calc(var(--u) * 8); }
   #end > .sheet:first-child { gap: calc(var(--u) * 1); padding-block: calc(var(--u) * 1.4); }
 }
@@ -229,7 +243,7 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   [data-phase=title]#game { grid-template-rows: 26vw 60vw 1fr; }
   [data-phase=title]#game #room { margin-right: 0 !important; }
   #title, #title:has(#board-box[hidden]):has(#last[hidden]) { grid-template: "logo" 24vw "." 62vw "start" auto "aside" 1fr / 1fr; gap: 3vw; }
-  h1 { font-size: 13vw !important; }
+  h1 { font-size: 12vw !important; }
   #start #loop { top: 21vw; font-size: 3.4vw; }
   #start { flex-direction: column; gap: 3vw; text-align: center; }
   #start p { font-size: 3.8vw; }
@@ -241,7 +255,12 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   #end { justify-content: flex-start; padding: 4vw 0 4vw; }
   /* Beside the score there is room for them. Below they would sit on the picture. */
   [data-phase=end] menu { position: absolute; top: 6vw; right: 8vw; bottom: auto; }
-  [data-phase=title] menu { top: 92vw; right: 6vw; bottom: auto; }
+  [data-phase=title] menu { top: 1.5vw; right: 1.5vw; bottom: auto; }
+  .kept menu { position: fixed; top: auto !important; bottom: 3vw; right: 7vw !important; }
+  .kept #photo { width: 62vw; height: 77.5vw; }
+  #watch:has(#have:not([hidden])) { padding-right: 0; }
+  .kept #theirs { font-size: 5vw; }
+  #dare { font-size: 7vw; }
   #score { font-size: 21vw; }
   #next { font-size: 6vw; }
   #end > .sheet, #end > .sheet:first-child { padding-block: 5vw; gap: 3vw; flex: none; min-height: 0; width: 88vw; }

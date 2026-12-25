@@ -128,7 +128,7 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
                 if (eager && since > REWIND_TICKS / 3) hasty = true
                 if ((since >= read || (hasty && since > REWIND_TICKS)) && held == 0) next()
             }
-            Phase.SHOW -> if (reel.done) {
+            Phase.SHOW -> if (reel.over) {
                 if (++lingered > LINGER) enter(Phase.END)
             } else {
                 step = (step + 1) % if (slow) SLOW else 1
@@ -237,7 +237,7 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
 
         /** Ticks that time stays slow after somebody was caught. */
         const val CAUGHT_TICKS = 45
-        const val LINGER = TICKS_PER_SECOND
+        const val LINGER = TICKS_PER_SECOND / 2
 
         /** After this many goes at a turn of the warm-up it moves on anyway. */
         const val MOST_GOES = 3
