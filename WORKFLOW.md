@@ -20,9 +20,18 @@ idea mcpServer --port=64342 --invocation-mode=direct --project=nine
 ```
 
 The agent wrote files directly and then asked the IDE what it thought of them. A compiler says whether code runs. The
-IDE says what is left over: a parameter nobody reads, a `!!` on something that can't be null, an import nothing uses
-any more. It showed who calls a function before its name was changed, and changed the name in all places at once. The
-calls are in [docs/intellij-calls.jsonl](docs/intellij-calls.jsonl), the failed ones too. (Answers in the first part
+IDE says what is left over. At 18:04 on the first day it answered with a list, and a minute later the commit
+[`edc18b4`](https://github.com/JacobDackman/nine-seconds/commit/edc18b4) took what was on it out:
+
+```
+"description": "Function \"copy\" is never used",   "lineText": "fun copy() = Track().also { t ->"
+"description": "Property \"DOWN\" is never used",   "lineText": "private const val DOWN = 5"
+"description": "Property \"LEFT\" is never used",   "lineText": "private const val LEFT = 9"
+```
+
+Later it showed who calls a function before its name was changed, and changed the name in all places at once. It was
+asked at the end of a stretch of work and not after every line, about forty calls in all. They
+are in [docs/intellij-calls.jsonl](docs/intellij-calls.jsonl), the failed ones too. (Answers in the first part
 of that log are cut after 600 characters. Later ones are whole.) The project opens in IntelliJ with its run
 configurations, which are in `.idea`.
 
@@ -37,7 +46,7 @@ before believing a clean report. And it can be wrong: it wanted a variable to be
 ## 2. A solver that asks unkind questions
 
 The rules use whole numbers only, so a run is the same on every machine and can be stored as its inputs. That made a
-solver cheap: it plays about 400 whole runs a second on one processor core and keeps the best one in which five
+solver cheap: it plays a few hundred whole runs a second on one processor core and keeps the best one in which five
 runners light all nine lanterns without being caught. How each search went is in [docs/solver.txt](docs/solver.txt).
 
 It then answered a question nobody likes to ask of their own level design: *does it need the team at all?* `lab needs`
@@ -51,13 +60,30 @@ The path planner only let him leap when that beat the best way it knew, and the 
 leap. So he always stood at the edge and walked off. One comparison was wrong. With it fixed, three rooftops were
 redrawn around islands that only Bolt reaches and a catwalk that only fog hides.
 
-Now the search finds no win on seven of the nine rooftops without some particular runner: Span on six, Mist on two, and
-Bolt, the one it had grounded, on three. It also corrected us once more. For a few hours this page said that the last
-rooftop takes all five. A longer search then won it without Brick's button, and without Jig's, so that sentence is gone.
-"Finds no win" is not a proof that there is none either. It is the best that four searches could do.
+**Then we were too quick to believe it, four times.** This page once said that the last rooftop takes all five. A
+longer search won it without Brick's button, and without Jig's. A second auditor, who wasn't told about the first,
+read the log and asked the obvious question: then what are Brick and Jig for? Two more rooftops were redrawn, one for
+each of them, and a search of twenty seconds agreed that each was needed. At ninety seconds, neither was.
+
+One of those wins was a trick that nobody had planned. A gate waits for whoever stands in it, a rule from the first
+hour, there so that nobody gets stuck. So one runner stood on the plate, the next stopped in the open gate and held
+the door, and the first walked through after all.
+
+Then a rule changed for a different reason (pair 5, below), and at ninety seconds a try the search said what we had
+wanted to hear all along: every one of the five is needed somewhere. This time we asked again before anybody read it,
+with five minutes a try. Brick's rooftop held. Jig's fell.
+
+So this is where it stands. On seven of the nine rooftops the search finds no win without some particular runner:
+Span, Bolt, Mist or Brick. Jig is never the only way. He and Mist both fool owls, and on Owl Street and The Keep a
+crew needs one of the two. "Finds no win" is not a proof that there is none, only the best that four searches of
+ninety seconds could do, or of five minutes where it was close.
 
 Every rooftop has its winning run in the code, and a test plays all nine again. When a rule changes, old proofs
-fail, and a rooftop can't ship until it is proven again. That happened six times.
+fail, and a rooftop can't ship until it is proven again.
+
+The simulated beginners in `lab` found something too. On the first rooftop they lit 3.8 lanterns, and none of 140 crews
+got eight. That is a poor first minute at a booth. It was redrawn, they light 5.5 now, and the rooftops were put
+roughly in the order in which beginners do well on them.
 
 ## 3. Everything passed, and nobody understood it
 
@@ -89,6 +115,7 @@ What tripped them up was fixed before the next pair came.
 | Pair 2 | 4.2 / 3.7 | 4.6 / 4.2 | 4.7 / 4.5 | 4.5 / 4.3 | 4.3 / 3.8 |
 | Pair 3 | 4.2 / 4.0 | 4.4 / 4.3 | 4.6 / 4.7 | 4.3 / 4.4 | 4.2 / 4.1 |
 | Pair 4, with the new rooftops | 4.4 / 4.4 | 4.4 / 4.2 | 4.5 / 4.5 | 4.2 / 4.0 | 4.0 / 3.9 |
+| Pair 5, the phone began with a scanned run | 4.0 / 3.8 | 4.0 / 4.3 | 4.5 / 4.4 | 4.0 / 4.1 | 3.5 / 3.7 |
 
 What they changed:
 
@@ -98,7 +125,14 @@ What they changed:
   from an owl.* Fog and dummies got a dial that shows how long they last. Rescues are announced.
 - **Pair 3** wanted to repair one runner without starting over. Now every runner may take their turn again once.
 - **Pair 4** stood at a gap and read *No gap here*, and stood behind a lantern that stayed dark. Now the hands forgive more
-  and the labels are true. Their whole diaries, wrong guesses and all, are in [docs/players](docs/players).
+  and the labels are true.
+- **Pair 5** gave the lowest grades since the first, and was right. Whoever ran past a lantern that an earlier runner
+  was about to light lit it too soon, and lost a match for nothing. Both players of pair 4 had written the same, and we
+  had answered with a label that said whose lantern it was. A label doesn't fix a rule. Now runners leave each other's
+  lanterns alone. That broke five of the nine winning runs, and the solver had to find new ones. The page that a scanned
+  run opens now says what the game is, too.
+
+The whole diaries of pairs 4 and 5, wrong guesses and all, are in [docs/players](docs/players).
 
 **What this can't tell.** The game's clock stood still while the AI players were thinking, because they are slower than
 people. So they say whether the game is clear, and nothing about whether nine seconds feel too short. Only people can
@@ -109,5 +143,5 @@ say that. Grades by AI players also run friendly, so the lists mattered more tha
 1. Write a solver early, and ask it what the level design is worth.
 2. Ask for the tester's words and not for their grade.
 3. Use each newcomer once.
-4. Let the IDE look at code the agent believes is finished.
+4. Let the IDE look at code the agent believes is finished, and a fresh auditor at claims it believes are true.
 5. When a person says they don't get it, take the explanation out and let them do it instead.

@@ -18,19 +18,22 @@ Made for *Sky's the Limit 2026* by Cloud9 and JetBrains, category Event Mini Gam
 - **A crew takes about two minutes.** One person can play all five runners, or five friends take one each.
 - **It teaches by playing.** A warm-up of two short turns shows the rewind and the button on a tiny roof. Every new crew
   then begins on the gentlest rooftop.
-- **It draws a crowd.** While nobody plays, the title shows a run being built up from one runner to five.
-- **People take it home.** The score screen has a picture of the run, drawn as light trails, the same as a short video clip, and a QR code. The code
-  holds the run itself, every step of it, so a phone can replay it and try to beat it. There is no server and no
-  account, and nothing about the player is collected.
-- **It survives bad Wi-Fi.** After the first visit the page works without a network.
+- **The title plays by itself.** Whoever walks past sees a run being built up from one runner to five.
+- **People take it home.** The score screen has a QR code, and the code holds the run itself, every step of it. Scan it,
+  and your own phone plays the run, draws it as a picture made of light, and films it as a short clip to post. Then it
+  dares your friends to beat it. There is no server and no account, and nothing about the player is collected.
+- **It doesn't need the Wi-Fi.** After the first visit the page starts from its own copy, whether the network is slow,
+  silent or gone. (The visitor's phone needs a connection to open the link.)
 - **Fans can pick a side.** Name the two teams on the main stage, and every lantern lit at the booth counts for one of
   them. The board shows who is ahead all day.
+- **It runs on a gamepad alone.** Stick and any button to play, Start to skip or go on, Back to leave.
 
 On the title, booth staff press `F2` or hold the logo for a second. There they pin a rooftop or have another one every
-day, name the board, set up the two teams, save all runs as a table, or empty the board (which saves the table first).
+day, name the board, set up the two teams, save all runs as a table, or empty the
+board (which saves the table first). A code of their own keeps visitors out of the panel.
 
-**For a prize**, the table has the code of every run. The link that the winner scanned ends in the same code, so a
-phone with the run on it shows who took it home. It is a claim ticket, not a lock: a code can be passed on.
+**For a prize**, the table has the code of every run, also the one it had before a crew took another name. The link that
+the winner scanned ends in the same code, so a phone with the run on it shows who took it home. It is a claim ticket, not a lock: a code can be passed on.
 
 ## How it is built
 
@@ -45,12 +48,17 @@ Kotlin Multiplatform, no game engine and no libraries beyond Kotlin's own.
 - **A run is its inputs.** Five runs of nine seconds come to a few hundred letters: `Replay.kt` packs them for a
   QR code and a link. The score isn't in the code: it is counted by playing the run again, so nobody can type one in.
 - **No rooftop ships that can't be won.** `lab prove` searches for a perfect run on each and writes it to `Proofs.kt`,
-  and a test replays all nine. "See a perfect run" in the game shows them.
+  and a test replays all nine. "A perfect run" on the score screen shows them.
 - **Powers have to matter.** `lab needs` tries to win every rooftop without each runner's power. On seven of the
-  nine it finds no win without some particular runner: Span on six, Bolt on three, Mist on two. The search can
-  always do without Brick or Jig alone. Every result is in [docs/solver.txt](docs/solver.txt).
+  nine it finds no win without some particular runner: Span on five, Bolt on three, Mist on two, Brick on one. Jig is
+  never the only way, but Owl Street and The Keep need him or Mist against the owls. First Light, the first rooftop, can
+  be won without any one of them, so that a new crew has room for mistakes. "Finds no win" is not a proof. Every result is in
+  [docs/solver.txt](docs/solver.txt), also how simulated beginners do on each rooftop: 5 to 7 lanterns on the first,
+  1 to 2 on the last.
+- **Nobody gets in anybody's way.** Runners leave each other's lanterns alone, and the page says whose lantern it is.
+  That rule came last, from the players who tested it.
 - **The band is the team.** Every runner is an instrument that plays while they run. With each turn the tune fills up.
-- **Everybody can read it.** The owls' light has stripes as well as color, every runner has a shape of their own, and
+- **It doesn't lean on color.** The owls' light has stripes as well as color, every runner has a shape of their own, and
   the page respects reduced motion.
 
 ## Run it

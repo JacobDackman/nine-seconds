@@ -1,6 +1,6 @@
 # What the AI players wrote
 
-These are the full reports of the fourth pair, as they wrote them, wrong guesses included. The numbers in them name
+These are the full reports of the fourth and fifth pair, as they wrote them, wrong guesses included. The numbers in them name
 screenshots that aren't kept here. The first three pairs' reports were read and acted on but not kept; what they changed is in
 [WORKFLOW.md](../../WORKFLOW.md).
 
