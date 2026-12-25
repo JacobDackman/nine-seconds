@@ -23,8 +23,8 @@ fun main(args: Array<String>) {
     when (args.firstOrNull()) {
         "people" -> people(args.drop(1).map { it.toInt() }.ifEmpty { MAPS.indices.toList() })
         "prove" -> prove(File(args[1]), args[2].toInt(), args.drop(3).map { it.toInt() }.ifEmpty { MAPS.indices.toList() })
-        "needs" -> needs(args[1].toInt(), args.drop(2).map { it.toInt() }.ifEmpty { MAPS.indices.toList() })
-        "try" -> attempt(args[1].toInt() * 1000L, args.drop(2).map { drawn(File(it)) })
+        "needs" -> needs(args[1].toInt() * 1000L, args.drop(2).map { MAPS[it.toInt()] }.ifEmpty { MAPS })
+        "try" -> needs(args[1].toInt() * 1000L, args.drop(2).map { drawn(File(it)) })
         "codes" -> printCodes()
         else -> println(USAGE)
     }
@@ -37,25 +37,31 @@ private fun drawn(file: File): GameMap {
     return GameMap(file.name, lines.drop(if (sweep == null) 0 else 1).map { it.padEnd(20) }, if (sweep == null) GameMap.Watch() else GameMap.Watch(sweep))
 }
 
-/** Whose powers to do without: each runner's, both that fool owls, and nobody's. */
-private val WITHOUT = Runner.entries.map { setOf(it) } + listOf(setOf(Runner.MIST, Runner.JIG), emptySet())
+/** Whose powers to do without: each runner's, and both that fool owls. */
+private val WITHOUT = Runner.entries.map { setOf(it) } + listOf(setOf(Runner.MIST, Runner.JIG))
 
 /** Everything at once, on all cores. */
 private fun <A, T> each(things: List<A>, work: (A) -> T): List<T> = things.parallelStream().map(work).toList()
 
-/** Looks for all nine with everybody's power first, from [STARTS] places, and only then without each of them. */
-private fun attempt(millis: Long, maps: List<GameMap>) {
-    val whole = each(maps.flatMap { m -> List(STARTS) { m to it } }) { (m, seed) ->
-        val solver = Solver(m, seed)
-        m to solver.solve(millis, first = true).also { System.err.println("${m.name}: ${it.lights} after ${solver.played} runs") }
-    }.groupBy({ it.first }, { it.second })
+/**
+ * Looks for all nine with everybody's power, from [STARTS] places, and then without each of them. Those searches also
+ * begin from the run that won, so that they only have to mend it.
+ */
+private fun needs(millis: Long, maps: List<GameMap>) {
+    val whole = each(maps.flatMap { m -> List(STARTS) { m to it } }) { (m, seed) -> m to Solver(m, seed).solve(millis, first = true) }
+        .groupBy({ it.first }, { it.second })
+    println("The most lanterns found in $STARTS searches of ${millis / 1000} s each. A dash is all nine.")
     for ((m, found) in whole) {
         val best = found.maxBy { it.lights }
         if (best.lights < LIGHTS) println("${m.name}: ${best.lights}, dark: " + m.lights.filterIndexed { i, _ -> best.world.takenAt[i] < 0 }.joinToString { "column ${it.col} row ${it.row}" })
     }
-    each(maps.filter { m -> whole.getValue(m).any { it.lights == LIGHTS } }.flatMap { m -> WITHOUT.filter { it.isNotEmpty() }.map { m to it } }) { (m, r) ->
-        Triple(m, r, Solver(m, idle = r).solve(millis, first = true).lights)
-    }.groupBy { it.first.name }.forEach { (name, found) -> println("%-16s ".format(name) + told(found)) }
+    each(maps.flatMap { m -> WITHOUT.flatMap { r -> List(STARTS) { Triple(m, r, it) } } }) { (m, r, seed) ->
+        val won = whole.getValue(m).firstOrNull { it.lights == LIGHTS }
+        (m to r) to Solver(m, seed, idle = r).solve(millis, first = true, from = won?.plan).lights
+    }.groupBy({ it.first }, { it.second }).entries.groupBy { it.key.first }.forEach { (m, all) ->
+        println("%-16s everybody - (%d of %d)".format(m.name, whole.getValue(m).count { it.lights == LIGHTS }, STARTS) +
+            all.joinToString("") { (key, n) -> "  without ${key.second.joinToString("+") { it.label }} ${if (n.max() == LIGHTS) "-" else "${n.max()}"}" })
+    }
 }
 
 private const val STARTS = 4
@@ -70,16 +76,6 @@ private fun people(maps: List<Int>) = each(maps) { m ->
     }
 }.forEach(::println)
 
-private fun needs(seconds: Int, maps: List<Int>) {
-    val found = each(maps.flatMap { m -> WITHOUT.flatMap { r -> List(STARTS) { Triple(m, r, it) } } }) { (m, r, seed) ->
-        (m to r) to Solver(MAPS[m], seed, idle = r).solve(seconds * 1000L, first = true).lights
-    }.groupBy({ it.first }, { it.second }).map { (k, n) -> Triple(k.first, k.second, n.max()) }
-    println("The most lanterns found in $STARTS searches of $seconds s. A dash is all nine.")
-    for (m in maps) println("%-16s ".format(MAPS[m].name) + told(found.filter { it.first == m }))
-}
-
-private fun told(found: List<Triple<Any, Set<Runner>, Int>>) = found.joinToString("  ") { (_, r, n) -> "${r.joinToString("+") { it.label }.ifEmpty { "nobody" }} ${if (n == LIGHTS) "-" else "$n"}" }
-
 private fun prove(file: File, seconds: Int, maps: List<Int>) {
     val runs = PROOFS.toMutableList()
     // With cores to spare, several searches start from different places and the best one counts.
@@ -91,7 +87,10 @@ private fun prove(file: File, seconds: Int, maps: List<Int>) {
         val replay = Replay(m, 0, best.tracks)
         check(World.play(MAPS[m], Replay.decode(replay.encode())!!.tracks).lightsTaken == best.lights)
         println("%-16s %d lanterns, the last at %.1f s, %d caught, %d runs tried".format(Locale.ROOT, MAPS[m].name, best.lights, best.world.lastLight / 60.0, best.world.bodies.count { it.caught }, solver.played))
-        m to replay.encode()
+        // The run known so far stays if it still wins and is no slower.
+        val known = World.play(MAPS[m], Replay.decode(PROOFS[m])!!.tracks)
+        if (known.lightsTaken < best.lights || (best.lights == LIGHTS && best.world.lastLight < known.lastLight)) m to replay.encode()
+        else (m to PROOFS[m]).also { println("%-16s keeps its run: %d lanterns, the last at %.1f s".format(Locale.ROOT, MAPS[m].name, known.lightsTaken, known.lastLight / 60.0)) }
     }.forEach { (m, code) -> runs[m] = code }
     file.writeText(
         "package nine\n\n/** A perfect run for each rooftop, found by `lab prove`. The tests play them, so no rooftop ships that can't be won. */\n" +

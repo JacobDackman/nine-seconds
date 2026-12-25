@@ -40,6 +40,8 @@ class GameMap(val name: String, val rows: List<String>, private val watch: Watch
         }
     }
 
+    val plates = tiles.count { it in 'a'..'d' }
+
     init {
         for (c in 'a'..'d') {
             require(find { it == c }.isEmpty() == find { it == c.uppercaseChar() }.isEmpty()) { "$name: plate $c and its gate" }

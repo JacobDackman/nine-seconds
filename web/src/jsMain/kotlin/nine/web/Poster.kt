@@ -51,7 +51,7 @@ class Poster(private val run: Entry, private val stage: Stage, private val code:
     fun watch(on: Pen, tick: Int) {
         val f = at(tick)
         val paths = trails.mapIndexed { who, trail -> trail.take(tick / Reel.TRAIL_TICKS + 1) + (f.runners[who].x to f.runners[who].y) }
-        paint(on, f, paths, "Five runs, the same nine seconds: ${seconds(TURN_TICKS - tick)} s left", live = true)
+        paint(on, f, paths, "${f.takenAt.count { it >= 0 }} lit, ${seconds(TURN_TICKS - tick)} s left", live = true)
     }
 
     fun at(tick: Int): Frame {
@@ -65,7 +65,8 @@ class Poster(private val run: Entry, private val stage: Stage, private val code:
         scale(scale, scale)
         lineJoin = CanvasLineJoin.ROUND
         val middle = WIDE / 2.0
-        title("${f.takenAt.count { it >= 0 }} of $LIGHTS", middle, 176.0, 170, GLOW, 30.0)
+        // While the run is still coming about, half a score beside the real one would only confuse.
+        title(if (live) "Nine Seconds" else "${f.takenAt.count { it >= 0 }} of $LIGHTS", middle, 176.0, if (live) 150 else 170, GLOW, 30.0)
         title(run.crew, middle, 250.0, 60, PAPER, 14.0)
         font = "800 34px Figtree"
         fillStyle = "#fff"
@@ -79,7 +80,7 @@ class Poster(private val run: Entry, private val stage: Stage, private val code:
         for (who in Runner.entries) {
             val x = first + who.ordinal * step
             at(x, bottom, 150.0) { runner(who.ordinal, CIRCLE / 8, 0.0, false) }
-            title(who.label, x, bottom + 54, 42, TINTS[who.ordinal], 11.0)
+            title(who.label, x, bottom + 54, 44, TINTS[who.ordinal], 8.0)
             val lit = f.takenBy.indices.count { f.takenAt[it] >= 0 && f.takenBy[it] == who.ordinal }
             for (k in 0 until lit) at(x + (k - (lit - 1) / 2.0) * 34, bottom + 92) {
                 inked(GLOW, 5.0) { oval(0.0, 0.0, 12.0) }

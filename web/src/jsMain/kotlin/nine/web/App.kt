@@ -106,8 +106,11 @@ class App {
         game = Game(map, crew, if (booth.versus) side else 0, input, sound)
     }
 
-    /** All nine are lit here, and there are more rooftops. */
-    val mayGoOn get() = result?.lights == LIGHTS && booth.map == null
+    /** There are more rooftops. */
+    val mayGoOn get() = booth.map == null
+
+    /** All nine are lit here, so the next rooftop is the thing to do. */
+    val shouldGoOn get() = mayGoOn && result?.lights == LIGHTS
 
     /** On to the next rooftop. */
     fun goOn() {
@@ -175,7 +178,7 @@ class App {
             Place.END -> {
                 pause++
                 // The first presses are left over from the game.
-                if (input.pressed && pause > PATIENCE_TICKS) if (mayGoOn) goOn() else play()
+                if (input.pressed && pause > PATIENCE_TICKS) if (shouldGoOn) goOn() else play()
                 else if (pause > END_SECONDS * TICKS_PER_SECOND) home(fresh = true)
             }
         }

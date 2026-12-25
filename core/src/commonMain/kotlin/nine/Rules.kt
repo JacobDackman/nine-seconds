@@ -21,6 +21,12 @@ const val RADIUS = 310
 /** How close a runner must be to light a lantern. */
 const val REACH = 1040
 
+/** A lantern is tall: from behind, a runner lights it from this much farther away. */
+const val LANTERN_HEIGHT = 360
+
+/** How close Brick must be to a plate to put a brick on it. */
+const val PLATE_REACH = 1400
+
 /** Lanterns each runner can light. Five times two is ten, so nine takes the whole team. */
 const val MATCHES = 2
 

@@ -84,6 +84,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             ground(f, me, time)
             standing(f, time, earlier, part)
             fogs(f, time)
+            if (b != null) hidden(f, b)
             sparks(f)
             if (names) names(f)
             if (ready) {
@@ -92,8 +93,8 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             }
             if (game != null && (ready || game.phase == Game.Phase.PLAY)) promised(f, game.before)
             if (ready && me == Runner.BRICK.ordinal) pairs(f.map)
-            if (game != null && game.phase == Game.Phase.PLAY) game.before?.let { changes(f, it, me) }
             overhead(f, me, time, key.takeIf { !ready })
+            if (game != null && game.phase == Game.Phase.PLAY) game.before?.let { changes(f, it, me) }
             if (f.asleep) finale(f, time)
         }
     }
@@ -122,7 +123,9 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             val age = f.tick - f.takenAt[i]
             if (f.takenAt[i] < 0 || age > NAME_TICKS) continue
             val grown = min(1.0, age / 6.0)
-            at(l.x.tiles.coerceIn(1.2, f.map.width - 1.2), l.y.tiles - 1.15 - 0.35 * grown, 0.4 + 0.6 * grown) {
+            // Over a lantern on the first row there is no room.
+            val y = if (l.row == 0) l.y.tiles + 0.95 else l.y.tiles - 1.15 - 0.35 * grown - i % 2 * 0.6
+            at(l.x.tiles.coerceIn(1.2, f.map.width - 1.2), y, 0.4 + 0.6 * grown) {
                 globalAlpha = min(1.0, (NAME_TICKS - age) / 12.0)
                 rotate(if (i % 2 == 0) -0.06 else 0.06)
                 font = "0.95px 'Lilita One'"
@@ -180,16 +183,23 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         val b = f.runners.getOrNull(me) ?: return
         if (b.leap > 0) return
         if (b.nopeAt >= 0 && f.tick - b.nopeAt < 50) {
-            pill(b.x.tiles, b.y.tiles - 1.75, if (b.usesLeft == 0) "All used up" else nope(f, b), PAPER, INK)
+            // Up on the first rows the clock would cover it.
+            pill(b.x.tiles, b.y.tiles + if (b.y < 2 * TILE) 0.95 else -1.75, if (b.usesLeft == 0) "All used up" else nope(f, b), PAPER, INK)
         } else if (key != null && works && b.usesLeft == Runner.entries[me].uses) keycap(key, b.x.tiles, b.y.tiles - 1.75, time)
         else if (b.caughtAt < 0 && b.seen == 0) for (k in 0 until b.matches) at(b.x.tiles + (k - (b.matches - 1) / 2.0) * 0.44, b.y.tiles - 1.2, 1.25) { match() }
     }
 
     private fun nope(f: Frame, b: Frame.Runner) = when (Runner.entries[b.who]) {
-        Runner.BRICK -> "No plate here"
-        Runner.SPAN -> "No gap here"
+        Runner.BRICK -> if (beside(f, b) { c, r -> f.map.plateAt(c, r) >= 0 }) "A little closer" else "No plate here"
+        Runner.SPAN -> if (beside(f, b) { c, r -> f.map.isSky(c, r) }) "Too wide for a bridge" else "No gap here"
         Runner.BOLT -> if (f.map.isSky((b.x + cosine(b.facing) * LEAP_LENGTH / TILE).floorDiv(TILE), (b.y + sine(b.facing) * LEAP_LENGTH / TILE).floorDiv(TILE))) "Too far to leap" else "No room to land"
         else -> if (f.asleep) "The owls are asleep" else "Too far from an owl"
+    }
+
+    /** Whether a tile that is [such] lies around a runner. */
+    private fun beside(f: Frame, b: Frame.Runner, such: (Int, Int) -> Boolean): Boolean {
+        val here = Spot(b.x, b.y)
+        return (-1..1).any { r -> (-1..1).any { c -> here.col + c in 0 until f.map.width && here.row + r in 0 until f.map.height && such(here.col + c, here.row + r) } }
     }
 
     /** The button would do some good right here and now, not just something. */
@@ -259,7 +269,9 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
     /** Before a turn starts: arrows bounce over every lantern that is still dark, and around the runner. */
     private fun Pen.wanted(f: Frame, me: Int, time: Double, before: Frame?) {
         val hop = abs(sin(time * 4)) * 0.28
-        for ((i, l) in f.map.lights.withIndex()) if (before == null || before.takenAt[i] < 0) at(l.x.tiles, l.y.tiles - 1.45 - hop) {
+        // On the first row the arrows point up from below, for above are the clock and the score.
+        for ((i, l) in f.map.lights.withIndex()) if (before == null || before.takenAt[i] < 0) at(l.x.tiles, l.y.tiles + if (l.row == 0) 0.85 + hop else -1.45 - hop) {
+            if (l.row == 0) scale(1.0, -1.0)
             inked(GLOW, 0.06) { corners(-0.13, -0.42, 0.13, -0.42, 0.13, -0.05, 0.34, -0.05, 0.0, 0.34, -0.34, -0.05, -0.13, -0.05) }
         }
         val b = f.runners.getOrNull(me) ?: return
@@ -303,7 +315,8 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             for ((color, width) in listOf("#fff" to 0.16, PAIRS[k] to 0.08)) line(color, width) { seg(plate.first, plate.second, to.first, to.second) }
             setLineDash(arrayOf())
             pill(plate.first, plate.second + if (plate.second > low) -0.95 else 0.85, "plate", PAPER, INK)
-            pill(to.first, to.second + if (to.second > low) -1.05 else 0.95, "gate", PAPER, INK)
+            val covers = m.lookouts.any { abs(it.at.x.tiles - to.first) < 2 && it.at.y.tiles - to.second in 0.0..2.5 }
+            pill(to.first, to.second + if (to.second > low || covers) -1.05 else 0.95, "gate", PAPER, INK)
         }
     }
 
@@ -643,6 +656,14 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         }
         things.sortBy { it.first }
         for ((_, draw) in things) draw()
+    }
+
+    /** The runner being played shows through fog, at least as an outline of themselves. */
+    private fun Pen.hidden(f: Frame, b: Frame.Runner) {
+        if (b.caughtAt >= 0 || f.fogs.none { hypot((it.x - b.x).toDouble(), (it.y - b.y).toDouble()) < FOG_RADIUS + TILE / 2 }) return
+        globalAlpha = 0.6
+        at(b.x.tiles, b.y.tiles + 0.22, FIGURE) { runner(b.who, b.facing, f.tick * 0.34 + b.who, b.moving, if (b.leap > 0) sin(PI * b.leap / LEAP_TICKS) * 0.8 else 0.0) }
+        globalAlpha = 1.0
     }
 
     private fun way(from: Int?, to: Int, part: Double) = ((from ?: to) + (to - (from ?: to)) * part) / TILE

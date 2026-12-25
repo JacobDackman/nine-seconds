@@ -135,9 +135,11 @@ class Screen(private val app: App) {
     }
 
     private fun status(f: Frame, game: Game?) {
-        val left = TURN_TICKS - f.tick
+        // With all nine lit the clock stands at the time that was left: that is what counts.
+        val won = f.asleep && game?.warmUp != true
+        val left = TURN_TICKS - if (won) f.takenAt.max() else f.tick
         say("clock", (ceil(left * 10.0 / TICKS_PER_SECOND) / 10).asDynamic().toFixed(1) as String)
-        find("clock").className = if (game?.hurry == true) "fast" else if (left > 3 * TICKS_PER_SECOND) "" else if (left > TICKS_PER_SECOND) "late" else "last"
+        find("clock").className = if (won) "won" else if (game?.hurry == true) "fast" else if (left > 3 * TICKS_PER_SECOND) "" else if (left > TICKS_PER_SECOND) "late" else "last"
         // Lit lanterns first, in the order they were lit.
         val by = f.takenAt.indices.filter { f.takenAt[it] >= 0 }.sortedBy { f.takenAt[it] }.map { f.takenBy[it] }
         val goal = if (game == null) null else app.target
@@ -197,11 +199,12 @@ class Screen(private val app: App) {
             })
         }
         find("go").hidden = !(on && game.lastWord)
-        find("redo").hidden = !game.mayRedo
-        if (game.mayRedo) {
+        val mayRedo = game.mayRedo && game.phase != Game.Phase.PLAY
+        find("redo").hidden = !mayRedo
+        if (mayRedo) {
             val again = Runner.entries[if (on) game.me else game.me - 1].label
             val pad = app.input.kind == Input.Kind.PAD
-            say("redo-text", if (pad) "Hold a button to redo $again’s turn" else "Redo $again’s turn")
+            say("redo-text", if (pad) "Hold a button to redo $again’s turn once" else "Redo $again’s turn once")
             find("redo-key").hidden = app.input.kind != Input.Kind.KEYS
             find("redo").style.setProperty("--held", "${(game.redoing * 100).toInt()}%")
         }
@@ -298,7 +301,7 @@ class Screen(private val app: App) {
         changed("end", e.code) {
             say("score", "${e.lights} of $LIGHTS")
             say("verdict", when (e.lights) {
-                LIGHTS -> "Cloud nine!"
+                LIGHTS -> if (e.replay.map == MAPS.lastIndex) "Cloud Nine is yours!" else "Cloud nine!"
                 in 7..8 -> "So close."
                 in 4..6 -> "Good crew."
                 else -> "The owls had a nice day."
@@ -320,8 +323,9 @@ class Screen(private val app: App) {
             ).joinToString(" "))
             find("perfect").hidden = e.lights == LIGHTS
             find("next").hidden = !app.mayGoOn
-            say("next", "Next: ${MAPS[(e.replay.map + 1) % MAPS.size].name}")
-            find("again").className = if (app.mayGoOn) "plain" else "big"
+            say("next", (if (e.replay.map == MAPS.lastIndex) "Back to " else "Next: ") + MAPS[(e.replay.map + 1) % MAPS.size].name)
+            find("next").className = if (app.shouldGoOn) "big" else "plain"
+            find("again").className = if (app.shouldGoOn) "plain" else "big"
             find("end").scrollTop = 0.0
             say("share", "Share")
             say("keep", "Save picture")

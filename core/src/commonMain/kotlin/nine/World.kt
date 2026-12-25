@@ -240,14 +240,22 @@ class World(val map: GameMap, private val tracks: List<Track>) {
         val here = Spot(b.x, b.y)
         for (r in here.row - 1..here.row + 1) for (c in here.col - 1..here.col + 1) {
             val s = Spot.of(c, r)
-            if (map.plateAt(c, r) >= 0 && s !in weights && max(abs(s.x - b.x), abs(s.y - b.y)) <= TILE) return s
+            if (map.plateAt(c, r) >= 0 && s !in weights && max(abs(s.x - b.x), abs(s.y - b.y)) <= PLATE_REACH) return s
         }
         return null
     }
 
-    /** The open sky straight ahead, if there is roof on the far side no more than [BRIDGE_TILES] away. */
+    /** The gap a runner faces. Whoever faces it at a slant means the one they are up against. */
     private fun gapAhead(b: Body): List<Spot> {
-        val quarter = ((b.facing + CIRCLE / 8) / (CIRCLE / 4)) % 4
+        val ahead = ((b.facing + CIRCLE / 8) / (CIRCLE / 4)) % 4
+        val slant = b.facing % (CIRCLE / 4)
+        if (slant == 0) return gap(b, ahead)
+        val aside = if (slant < CIRCLE / 8) (ahead + 1) % 4 else (ahead + 3) % 4
+        return gap(b, ahead).ifEmpty { gap(b, aside) }
+    }
+
+    /** The open sky on one side, if there is roof beyond it no more than [BRIDGE_TILES] away. */
+    private fun gap(b: Body, quarter: Int): List<Spot> {
         val dc = intArrayOf(1, 0, -1, 0)[quarter]
         val dr = intArrayOf(0, 1, 0, -1)[quarter]
         val here = Spot(b.x, b.y)
@@ -373,7 +381,8 @@ class World(val map: GameMap, private val tracks: List<Track>) {
 
     private fun takeLights() {
         for (b in bodies) for ((i, l) in map.lights.withIndex()) {
-            if (takenAt[i] >= 0 || b.matches == 0 || !near(b.x, b.y, l.x, l.y, REACH)) continue
+            if (takenAt[i] >= 0 || b.matches == 0) continue
+            if (!near(b.x, b.y, l.x, l.y, REACH) && !near(b.x, b.y, l.x, l.y - LANTERN_HEIGHT, REACH)) continue
             if (b.caught) {
                 if (!missed[i]) b.matches--
                 missed[i] = true

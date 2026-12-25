@@ -163,10 +163,14 @@ class Solver(private val map: GameMap, seed: Int = 1, private val idle: Set<Runn
         return next.map { it.take(MOST_JOBS) }
     }
 
-    /** Searches for [millis], from [starts] beginnings at once, and stops early at nine lights if [first]. */
-    fun solve(millis: Long, first: Boolean = false, starts: Int = 6): Outcome {
+    /**
+     * Searches for [millis], from [starts] beginnings at once, and stops early at nine lights if [first].
+     * Every other beginning is the plan [from], without what idle runners can't do.
+     */
+    fun solve(millis: Long, first: Boolean = false, starts: Int = 6, from: Plan? = null): Outcome {
+        val known = from?.mapIndexed { who, jobs -> jobs.filter { !it.press || Runner.entries[who] !in idle } }
         val until = System.currentTimeMillis() + millis
-        val best = MutableList(starts) { play(Runner.entries.map { r -> List(2) { randomJob(r.ordinal) } }) }
+        val best = MutableList(starts) { i -> play(known?.takeIf { i % 2 == 0 } ?: Runner.entries.map { r -> List(2) { randomJob(r.ordinal) } }) }
         while (System.currentTimeMillis() < until) {
             val heat = (until - System.currentTimeMillis()).toDouble() / millis
             for (i in best.indices) {

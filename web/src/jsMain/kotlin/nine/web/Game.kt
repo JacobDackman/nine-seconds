@@ -52,7 +52,7 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
 
     /** On a gamepad: how far the button has been held down for a redo, from 0 to 1. */
     val redoing get() = held.toDouble() / HOLD_TICKS
-    val mayRedo get() = !warmUp && !news.all && (if (phase == Phase.REWIND) me else if (phase == Phase.READY) me - 1 else -1).let { it >= 0 && it !in redone }
+    val mayRedo get() = !warmUp && (phase == Phase.PLAY || !news.all) && (if (phase == Phase.REWIND || phase == Phase.PLAY) me else if (phase == Phase.READY) me - 1 else -1).let { it >= 0 && it !in redone }
 
     /** All five have run and one turn may still be taken again: time to think. */
     val lastWord get() = phase == Phase.REWIND && !warmUp && me == Runner.entries.lastIndex && mayRedo
@@ -98,7 +98,9 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
             if (frame.runners.any { if (it.caughtAt < 0) it.seen > 0 else frame.tick - it.caughtAt < CAUGHT_TICKS }) return false
             val b = frame.runners.last()
             val timing = b.usesLeft > 0 && (me == Runner.MIST.ordinal || me == Runner.JIG.ordinal)
-            return still > STILL_TICKS && (frame.asleep || b.caughtAt >= 0 || (b.matches == 0 && !timing))
+            // Brick may be waiting for the right moment to put one more brick on a plate.
+            val brick = me == Runner.BRICK.ordinal && b.usesLeft > 0 && frame.weights.size < reel.map.plates
+            return still > (if (brick) 4 * STILL_TICKS else STILL_TICKS) && (frame.asleep || b.caughtAt >= 0 || (b.matches == 0 && !timing))
         }
 
     fun tick() {
@@ -107,7 +109,7 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
         val eager = (input.way > 0 && !ran) || (input.pressed && input.kind != Input.Kind.PAD)
         ran = input.way > 0
         if (nudge > 0) nudge--
-        if (mayRedo && input.kind == Input.Kind.PAD) {
+        if (mayRedo && phase != Phase.PLAY && input.kind == Input.Kind.PAD) {
             held = if (input.button && (held > 0 || input.pressed)) held + 1 else 0
             if (held >= HOLD_TICKS) return redo()
         }

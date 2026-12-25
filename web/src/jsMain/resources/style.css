@@ -29,6 +29,8 @@ ol { list-style: none; padding: 0; display: flex; }
 #lights li.goal { outline: calc(var(--u) * .3) solid var(--paper); outline-offset: calc(var(--u) * .1); }
 #target { font-size: calc(var(--u) * 1.4); font-weight: 800; line-height: 1.1; padding-top: calc(var(--u) * .5); }
 #clock.fast { color: #bfe9ff; }
+#clock.won { color: var(--glow); }
+#call p, #call h2, #power, #detail, #take p { text-wrap: balance; }
 #clock.fast::after { content: "»"; }
 #lights { gap: calc(var(--u) * .5); }
 #lights li { width: calc(var(--u) * 2.5); height: calc(var(--u) * 2.5); border: var(--line) solid var(--ink); border-radius: 50%; background: rgb(255 255 255 / .55); }
@@ -67,7 +69,10 @@ ol { list-style: none; padding: 0; display: flex; }
 #hint.nudge { animation: nudge .25s 2; }
 @keyframes nudge { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
-[data-phase=ready] #redo { font-size: calc(var(--u) * 1.5); padding: calc(var(--u) * .4) calc(var(--u) * 1); }
+/* While somebody plans the next turn it stands beside the roof, not on it. */
+@media (min-aspect-ratio: 1/1) {
+  [data-phase=ready] #redo { left: auto; right: calc(var(--u) * 1); bottom: calc(var(--u) * 3.4 + 2 * max(var(--corner, 0px) - 12px, var(--u) * 4)); translate: none; width: calc(var(--u) * 11.5); flex-wrap: wrap; justify-content: center; white-space: normal; text-align: center; line-height: 1.15; font-size: calc(var(--u) * 1.5); padding: calc(var(--u) * .8); }
+}
 
 #touch { position: fixed; inset: 0; touch-action: none; }
 #stick { position: fixed; width: 112px; height: 112px; margin: -56px; border-radius: 50%; border: 3px solid var(--ink); background: rgb(255 255 255 / .35); pointer-events: none; }
@@ -187,6 +192,11 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   :is([data-phase=ready], [data-phase=play]) #act { visibility: visible; }
 }
 
+/* A phone held sideways: the right side belongs to the thumb. */
+@media (pointer: coarse) and (min-aspect-ratio: 1/1) and (max-width: 1000px) {
+  [data-phase=ready] #redo { left: 8px; right: auto; bottom: 16px; width: 130px; font-size: 13px; }
+}
+
 /* Nobody scans the phone in their own hand. */
 @media (pointer: coarse) and (max-width: 1000px) {
   #take { min-height: 0; }
@@ -228,7 +238,10 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   #board li:nth-child(n+3) { display: none; }
   nav span { width: 38vw; font-size: 4.4vw; }
   #end { flex-direction: column; overflow: auto; }
-  #end { justify-content: flex-start; padding: 4vw 0 20vw; }
+  #end { justify-content: flex-start; padding: 4vw 0 4vw; }
+  /* Beside the score there is room for them. Below they would sit on the picture. */
+  [data-phase=end] menu { position: absolute; top: 6vw; right: 8vw; bottom: auto; }
+  [data-phase=title] menu { top: 92vw; right: 6vw; bottom: auto; }
   #score { font-size: 21vw; }
   #next { font-size: 6vw; }
   #end > .sheet, #end > .sheet:first-child { padding-block: 5vw; gap: 3vw; flex: none; min-height: 0; width: 88vw; }
