@@ -1,0 +1,321 @@
+@font-face { font-family: "Lilita One"; src: url(fonts/lilita-one.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: Figtree; src: url(fonts/figtree.woff2) format("woff2"); font-weight: 500 900; font-display: swap; }
+
+:root {
+  --ink: #1b2140;
+  --paper: #fff8ea;
+  --glow: #ffd23f;
+  --danger: #ff5247;
+  --me: #f5822a;
+  /* One unit for everything, so a phone and a wall screen show the same picture. */
+  --u: min(1vw, 1.78vh);
+  --line: calc(var(--u) * .28);
+}
+
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { background: #9fdcf7; color: var(--ink); font: 600 calc(var(--u) * 1.7)/1.3 Figtree, system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+h1, h2, #clock, #score { font-family: "Lilita One", Figtree, sans-serif; font-weight: 400; line-height: 1; }
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; }
+#game { position: fixed; inset: 0; display: grid; grid-template-rows: calc(var(--u) * 5.6) 1fr calc(var(--u) * 5.8); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+ol { list-style: none; padding: 0; display: flex; }
+
+#top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 calc(var(--u) * 2); gap: calc(var(--u) * 2); }
+#clock { min-width: 3.1ch; text-align: center; font-size: calc(var(--u) * 5.6); color: var(--paper); -webkit-text-stroke: calc(var(--u) * .9) var(--ink); paint-order: stroke fill; font-variant-numeric: tabular-nums; }
+#clock.late { color: var(--glow); }
+#clock.last { color: #ff8b80; }
+
+#lights li.goal { outline: calc(var(--u) * .3) solid var(--paper); outline-offset: calc(var(--u) * .1); }
+#target { font-size: calc(var(--u) * 1.4); font-weight: 800; line-height: 1.1; padding-top: calc(var(--u) * .5); }
+#clock.fast { color: #bfe9ff; }
+#clock.won { color: var(--glow); }
+#call p, #call h2, #power, #detail, #take p { text-wrap: balance; }
+#clock.fast::after { content: "»"; }
+#lights { gap: calc(var(--u) * .5); }
+#lights li { width: calc(var(--u) * 2.5); height: calc(var(--u) * 2.5); border: var(--line) solid var(--ink); border-radius: 50%; background: rgb(255 255 255 / .55); }
+#lights li.lit { background: var(--by); box-shadow: inset 0 0 0 calc(var(--u) * .5) var(--glow); animation: pop .35s; }
+@keyframes beckon { to { transform: scale(1.08); } }
+@keyframes pop { 40% { transform: scale(1.5); } }
+
+#team { justify-content: flex-end; gap: calc(var(--u) * .5); }
+#team li { position: relative; width: calc(var(--u) * 4.4); height: calc(var(--u) * 4.4); border: var(--line) solid var(--ink); border-radius: calc(var(--u) * 1.1); background: rgb(255 255 255 / .5); overflow: hidden; }
+#team canvas { width: 100%; height: 100%; display: block; opacity: .35; }
+#team li.ran canvas, #team li.now canvas { opacity: 1; }
+#team li.now { background: var(--paper); box-shadow: 0 0 0 var(--line) var(--by); }
+#team li.out::after { content: ""; position: absolute; inset: 0; background: linear-gradient(45deg, transparent 46%, var(--danger) 46% 54%, transparent 54%); }
+
+#card { justify-self: center; align-self: center; display: flex; align-items: center; gap: calc(var(--u) * 1.4); padding: 0 calc(var(--u) * 2.2) 0 calc(var(--u) * .6); height: calc(var(--u) * 5); background: var(--paper); border: var(--line) solid var(--ink); border-radius: calc(var(--u) * 1.6); box-shadow: 0 calc(var(--u) * .5) 0 var(--ink); }
+#portrait { height: calc(var(--u) * 6.6); width: calc(var(--u) * 6.6); margin-top: calc(var(--u) * -2.2); }
+#who { font-size: calc(var(--u) * 2.4); color: var(--me); }
+#uses { display: flex; align-items: center; gap: calc(var(--u) * .7); white-space: nowrap; font: 400 calc(var(--u) * 2)/1 "Lilita One"; }
+#uses.spent { opacity: .4; }
+#uses-key { font-weight: 400; font-size: calc(var(--u) * 1.7); padding: calc(var(--u) * .5) calc(var(--u) * .9) calc(var(--u) * .6); background: var(--glow); border: calc(var(--u) * .22) solid var(--ink); border-bottom-width: calc(var(--u) * .5); border-radius: calc(var(--u) * .8); }
+#uses-key:empty { display: none; }
+#top > :not(#clock) { transition: opacity .3s; }
+.slow #top > :not(#clock) { opacity: 0; }
+#hint { white-space: nowrap; padding: calc(var(--u) * .7) calc(var(--u) * 1.4); border-radius: calc(var(--u) * 1); background: var(--ink); color: var(--paper); font-weight: 800; }
+#hint:empty { display: none; }
+
+#call { position: fixed; left: 50%; top: 40%; translate: -50% -50%; min-height: 0; gap: calc(var(--u) * .8); padding: calc(var(--u) * 1.8) calc(var(--u) * 4); text-align: center; }
+#call { pointer-events: none; }
+#go { pointer-events: auto; font-size: calc(var(--u) * 2) !important; }
+#call-next { font-size: calc(var(--u) * 5); }
+#call-news { font-size: calc(var(--u) * 2.4); font-weight: 800; }
+#call-pass:empty { display: none; }
+#redo { --held: 0%; position: fixed; left: 50%; bottom: calc(var(--u) * 7.8); translate: -50% 0; white-space: nowrap; display: flex; align-items: center; gap: calc(var(--u) * .8); font-size: calc(var(--u) * 2); background: linear-gradient(90deg, var(--glow) var(--held), #fff var(--held)); box-shadow: 0 calc(var(--u) * .4) 0 var(--ink); }
+#redo svg { width: 1.3em; height: 1.3em; fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+#redo-key { font: 400 .9em/1 "Lilita One"; padding: .25em .5em .3em; background: var(--glow); border: calc(var(--u) * .2) solid var(--ink); border-bottom-width: calc(var(--u) * .4); border-radius: calc(var(--u) * .6); }
+#hint.nudge { animation: nudge .25s 2; }
+@keyframes nudge { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+/* While somebody plans the next turn it stands beside the roof, not on it. */
+@media (min-aspect-ratio: 1/1) {
+  [data-phase=ready] #redo { left: auto; right: calc(var(--u) * 1); bottom: calc(var(--u) * 3.4 + 2 * max(var(--corner, 0px) - 12px, var(--u) * 4)); translate: none; width: calc(var(--u) * 11.5); flex-wrap: wrap; justify-content: center; white-space: normal; text-align: center; line-height: 1.15; font-size: calc(var(--u) * 1.5); padding: calc(var(--u) * .8); }
+}
+
+#touch { position: fixed; inset: 0; touch-action: none; }
+#stick { position: fixed; width: 112px; height: 112px; margin: -56px; border-radius: 50%; border: 3px solid var(--ink); background: rgb(255 255 255 / .35); pointer-events: none; }
+#stick i { position: absolute; inset: 28px; border-radius: 50%; background: var(--me); border: 3px solid var(--ink); }
+
+section { position: fixed; inset: 0; display: none; }
+.sheet, #watch p { background: var(--paper); border: var(--line) solid var(--ink); border-radius: calc(var(--u) * 1.6); }
+button { font: 400 calc(var(--u) * 3.6)/1 "Lilita One", sans-serif; color: var(--ink); background: var(--glow); border: calc(var(--u) * .35) solid var(--ink); border-radius: calc(var(--u) * 1.6); box-shadow: 0 calc(var(--u) * .7) 0 var(--ink); padding: calc(var(--u) * 1.3) calc(var(--u) * 4.4); cursor: pointer; }
+button:active { transform: translateY(calc(var(--u) * .4)); box-shadow: 0 calc(var(--u) * .3) 0 var(--ink); }
+button:focus-visible { outline: calc(var(--u) * .5) solid var(--paper); outline-offset: calc(var(--u) * .3); }
+button.plain { font: 800 calc(var(--u) * 1.6)/1 Figtree, sans-serif; background: #fff; box-shadow: none; border-width: calc(var(--u) * .22); border-radius: calc(var(--u) * .9); padding: calc(var(--u) * .7) calc(var(--u) * 1.2); }
+button.plain:active { transform: none; background: var(--glow); }
+
+/* The title leaves the rooftop in sight: a run builds up there, turn by turn. */
+[data-phase=title]#game { grid-template-rows: calc(var(--u) * 14) 1fr calc(var(--u) * 10); }
+[data-phase=title]#game:has(#board-box:not([hidden]), #last:not([hidden])) #room { margin-right: calc(var(--u) * 36); }
+#title { grid-template: "logo logo" auto ". aside" 1fr "start aside" auto / 1fr auto; align-items: center; justify-items: center; padding: calc(var(--u) * 1.4) calc(var(--u) * 2) calc(var(--u) * 2); }
+#title:has(#board-box[hidden]):has(#last[hidden]) { grid-template: "logo logo" auto ". ." 1fr "start aside" auto / auto auto; justify-content: center; column-gap: calc(var(--u) * 4); }
+#title:has(#board-box[hidden]):has(#last[hidden]) #aside { width: auto; }
+#start p { white-space: nowrap; }
+h1 { grid-area: logo; font-size: calc(var(--u) * 8.6); color: var(--glow); -webkit-text-stroke: calc(var(--u) * 1.5) var(--ink); paint-order: stroke fill; line-height: .86; text-align: center; }
+h1 span:last-child { color: var(--paper); }
+#start { grid-area: start; display: flex; align-items: center; gap: calc(var(--u) * 2.4); }
+#start p { font-size: calc(var(--u) * 1.8); font-weight: 800; line-height: 1.25; padding: calc(var(--u) * 1) calc(var(--u) * 1.6); background: var(--paper); border: var(--line) solid var(--ink); border-radius: calc(var(--u) * 1.4); }
+#start #loop { position: fixed; left: 50%; top: calc(var(--u) * 10.6); translate: -50% 0; min-width: 21ch; padding: calc(var(--u) * .7) calc(var(--u) * 1.6); text-align: center; background: var(--ink); color: var(--paper); }
+#aside { grid-area: aside; align-self: end; display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1.8); width: calc(var(--u) * 33); }
+#aside .sheet { min-height: 0; width: 100%; padding: calc(var(--u) * 1.8); }
+#board-box { align-items: stretch; }
+#board-box h2 { font-size: calc(var(--u) * 2.8); }
+#board { flex-direction: column; font-size: calc(var(--u) * 1.8); }
+#board li { display: grid; grid-template-columns: 1fr auto 7.5ch; gap: calc(var(--u) * 1.1); align-items: baseline; padding: calc(var(--u) * .6) 0; border-top: calc(var(--u) * .15) solid rgb(27 33 64 / .18); }
+#board span { font: 400 calc(var(--u) * 2)/1 "Lilita One"; }
+#board small { font-size: .8em; text-align: right; opacity: .75; }
+#aside #last { flex-direction: row; padding: calc(var(--u) * 1); text-align: left; }
+#last-code { width: calc(var(--u) * 13); height: calc(var(--u) * 13); image-rendering: pixelated; }
+.tally { --share: 50%; display: flex; justify-content: space-between; gap: calc(var(--u) * 1); width: 100%; padding: calc(var(--u) * .7) calc(var(--u) * 1); border: var(--line) solid var(--ink); border-radius: calc(var(--u) * .9); background: linear-gradient(90deg, #8ccaf5 var(--share), #ffb877 var(--share)); font: 400 calc(var(--u) * 1.9)/1 "Lilita One"; }
+.tally.long { font-size: calc(var(--u) * 1.35); }
+.tally b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sides { flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 3); background: rgb(140 210 245 / .6); }
+#sides h2 { font-size: calc(var(--u) * 6); text-align: center; }
+#sides div { display: flex; gap: calc(var(--u) * 3); }
+#sides button { min-width: calc(var(--u) * 26); max-width: calc(var(--u) * 42); overflow-wrap: anywhere; font-size: calc(var(--u) * 5); padding: calc(var(--u) * 3); background: var(--paper); }
+#side-1.on { background: #8ccaf5; }
+#side-2.on { background: #ffb877; }
+#sides button.on { scale: 1.08; }
+#sides p { min-height: 0; padding: calc(var(--u) * 1) calc(var(--u) * 2); font-weight: 800; }
+nav { display: flex; align-items: center; gap: calc(var(--u) * 1.4); font: 400 calc(var(--u) * 2.6)/1 "Lilita One"; }
+nav span { width: calc(var(--u) * 20.5); white-space: nowrap; font-size: calc(var(--u) * 2.1); text-align: center; padding: calc(var(--u) * .7) calc(var(--u) * 1); background: var(--paper); border: var(--line) solid var(--ink); border-radius: calc(var(--u) * 1.2); }
+#rooftops { margin-right: max(calc(var(--u) * 5), var(--corner, 0px)); }
+/* A pinned rooftop leaves nothing beside the sound button, so the board stays above it. */
+@media (min-aspect-ratio: 1/1) { #title:has(#rooftops[hidden]) #aside { margin-bottom: max(calc(var(--u) * 4.4), var(--corner, 0px)); } }
+/* Beside a board there is less room for it. */
+@media (min-aspect-ratio: 1/1) { #title:has(#board-box:not([hidden])) nav span { width: calc(var(--u) * 16.5); font-size: calc(var(--u) * 1.8); } }
+nav button { font-size: calc(var(--u) * 2.8); padding: calc(var(--u) * .4) calc(var(--u) * 1.4) calc(var(--u) * .7); background: var(--paper); box-shadow: none; }
+
+#watch:has(#have:not([hidden])) { padding-right: calc(var(--u) * 7); }
+#watch { cursor: pointer; align-items: end; justify-content: center; gap: calc(var(--u) * 2); padding-bottom: calc(var(--u) * 1.2); }
+#watch p { font-size: calc(var(--u) * 2.2); font-weight: 800; padding: calc(var(--u) * 1.1) calc(var(--u) * 2.4); }
+#watch b, #watch #banner-score { font: 400 calc(var(--u) * 2.8)/1 "Lilita One"; }
+#watch #banner-score { color: #d1501f; margin-right: calc(var(--u) * 1); }
+
+#end { padding-right: calc(var(--u) * 1.4); align-items: center; justify-content: center; gap: calc(var(--u) * 1.6); background: rgb(140 210 245 / .62); text-align: center; }
+.sheet { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 1.5); padding: calc(var(--u) * 2.6) calc(var(--u) * 3); min-height: calc(var(--u) * 41); box-shadow: 0 calc(var(--u) * .7) 0 var(--ink); }
+#score { font-size: calc(var(--u) * 9.6); color: var(--glow); -webkit-text-stroke: calc(var(--u) * 1.4) var(--ink); paint-order: stroke fill; }
+#verdict { font-size: calc(var(--u) * 3.6); }
+.crew { font-size: calc(var(--u) * 2.4); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: calc(var(--u) * 1.2); }
+#detail { max-width: 30ch; font-size: calc(var(--u) * 1.8); }
+#end > .sheet:first-child { width: calc(var(--u) * 31); padding: calc(var(--u) * 1.8) calc(var(--u) * 1.6); gap: calc(var(--u) * 1.2); }
+/* The key that does the same, once it does. */
+#end [data-key] { position: relative; }
+#end [data-key]:not([data-key=""]) { outline: calc(var(--u) * .35) solid var(--ink); outline-offset: calc(var(--u) * .25); }
+#end [data-key]:not([data-key=""])::after { content: attr(data-key); position: absolute; right: calc(var(--u) * -1); top: calc(var(--u) * -1.3); padding: calc(var(--u) * .5) calc(var(--u) * .9); border-radius: calc(var(--u) * .8); background: var(--ink); color: var(--paper); font: 800 calc(var(--u) * 1.4)/1 Figtree; }
+#more { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * .8); width: 100%; }
+#more:has(#next.big) { flex-direction: column; align-items: center; }
+#more #next.plain { width: auto; font-size: calc(var(--u) * 1.6); padding-inline: calc(var(--u) * 1.2); }
+#theirs, #dare, #how { display: none; }
+/* A run that came with a link: nothing but the picture, and what to do with it. */
+.kept #end > .sheet:first-child, .kept #scan, .kept #code { display: none; }
+.kept #theirs { display: block; font: 400 calc(var(--u) * 2.6)/1.15 "Lilita One"; }
+.kept #theirs b { font-weight: 400; }
+.kept #dare-score { color: #d1501f; }
+.kept #dare { display: block; width: 100%; }
+.kept #how { display: block; max-width: 26ch; font-size: calc(var(--u) * 1.7); }
+#take { flex-direction: row; gap: calc(var(--u) * 2.4); padding: calc(var(--u) * 2); }
+#take > div { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1.6); width: calc(var(--u) * 21); }
+#film { --held: 0%; background: linear-gradient(90deg, var(--glow) var(--held), #fff var(--held)); }
+#film:not(:disabled) { background: #fff; }
+#film:active { background: var(--glow); }
+#take button { padding-inline: calc(var(--u) * .9); }
+#end button { white-space: nowrap; }
+#next { width: 100%; font-size: calc(var(--u) * 2.5); padding-inline: calc(var(--u) * .5); }
+#take > div > div { display: flex; flex-direction: column; gap: calc(var(--u) * .8); width: 100%; }
+#photo { width: calc(var(--u) * 29.6); height: calc(var(--u) * 37); border: var(--line) solid var(--ink); border-radius: calc(var(--u) * .8); }
+#code { width: calc(var(--u) * 21); height: calc(var(--u) * 21); image-rendering: pixelated; border-radius: calc(var(--u) * .8); }
+/* A code with many dots needs the room more than the picture does. */
+@media (min-width: 900px) and (min-height: 480px) and (orientation: landscape) {
+  .dense #code { width: calc(var(--u) * 28.6); height: calc(var(--u) * 28.6); }
+  .dense #photo { width: calc(var(--u) * 22); height: calc(var(--u) * 27.5); }
+  #take.dense > div { width: calc(var(--u) * 28.6); gap: calc(var(--u) * 1); }
+  #take.dense > div > div { flex-direction: row; justify-content: center; }
+  #take.dense > div > div button { font-size: calc(var(--u) * 1.4); }
+  .dense #last-code { width: calc(var(--u) * 18); height: calc(var(--u) * 18); }
+}
+#mute { position: relative; }
+/* In a corner where nothing else is. During a turn there is none. */
+:is([data-phase=title], [data-phase=sides], [data-phase=end]) #mute.asleep::before { content: "Click once for sound"; position: fixed; right: calc(var(--u) * 1); top: calc(var(--u) * 1); pointer-events: none; white-space: nowrap; padding: calc(var(--u) * .7) calc(var(--u) * 1.1); border-radius: calc(var(--u) * .8); background: var(--ink); color: var(--paper); font: 800 calc(var(--u) * 1.5)/1 Figtree; }
+
+menu { position: fixed; right: calc(var(--u) * 1); bottom: calc(var(--u) * 1); padding: 0; display: flex; flex-direction: column; gap: calc(var(--u) * .7); }
+menu button { width: calc(var(--u) * 4); height: calc(var(--u) * 4); padding: calc(var(--u) * .6) !important; }
+menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+#mute.off path:last-child { stroke: var(--danger); }
+#mute:not(.off) .off, #mute.off .on { display: none; }
+#staff { position: fixed; inset: 0; margin: auto; width: fit-content; height: fit-content; min-height: 0; align-items: stretch; box-shadow: 0 0 0 100vmax rgb(27 33 64 / .5); z-index: 3; }
+#staff-door { position: fixed; inset: 0; margin: auto; width: fit-content; height: fit-content; min-height: 0; box-shadow: 0 0 0 100vmax rgb(27 33 64 / .5); z-index: 3; }
+:is(#staff, #staff-door) label { display: flex; justify-content: space-between; align-items: center; gap: calc(var(--u) * 2); font-weight: 800; }
+:is(#staff, #staff-door) :is(input, select) { width: calc(var(--u) * 24); font: 600 calc(var(--u) * 1.7)/1 Figtree; color: var(--ink); padding: calc(var(--u) * .7); background: #fff; border: calc(var(--u) * .22) solid var(--ink); border-radius: calc(var(--u) * .7); user-select: text; -webkit-user-select: text; }
+#staff p { display: flex; gap: calc(var(--u) * 1); }
+#home.sure { width: auto; padding: 0 calc(var(--u) * 1.4) !important; background: var(--danger); color: #fff; justify-self: end; margin-left: auto; }
+#home.sure svg { display: none; }
+#home.sure::after { content: "Leave?"; }
+#home:not(.sure)::after { content: none; }
+#staff .sure { background: var(--danger); color: #fff; }
+
+[data-phase=title] #title { display: grid; }
+[data-phase=sides] #sides, [data-phase=watch] #watch, [data-phase=end] #end { display: flex; }
+:is([data-phase=title], [data-phase=sides], [data-phase=end]) #top { visibility: hidden; }
+#card, #act, #home { visibility: hidden; }
+/* The warm-up is all picture: no powers, no score to beat. */
+#skip { position: fixed; left: calc(var(--u) * 1); bottom: calc(var(--u) * 1); visibility: hidden; }
+:is(.warm[data-phase=ready], .warm[data-phase=play], [data-phase=show]) #skip { visibility: visible; }
+.first :is(#uses, #act), .warm #target { display: none; }
+.warm #call { top: auto; bottom: calc(var(--u) * 1.5); translate: -50% 0; padding-block: calc(var(--u) * 1.2); }
+.warm #call-next { font-size: calc(var(--u) * 3.6); }
+.warm #card { transform: translateY(calc(var(--u) * -4)); }
+:is([data-phase=ready], [data-phase=play]) #card { visibility: visible; }
+:is([data-phase=ready], [data-phase=play], [data-phase=rewind], [data-phase=show], [data-phase=end], [data-phase=sides]) #home { visibility: visible; }
+:is([data-phase=title], [data-phase=watch], [data-phase=sides], [data-phase=end], [data-phase=show]) :is(#call, #redo) { display: none; }
+[data-phase=rewind] #clock { color: #bfe9ff; }
+
+/* Fingers need bigger buttons, and something to aim for. */
+@media (pointer: coarse) {
+  :root { --corner: 56px; }
+  menu button { width: max(44px, calc(var(--u) * 4)); height: max(44px, calc(var(--u) * 4)); }
+  button.plain, nav button { min-height: 44px; min-width: 44px; font-size: max(15px, calc(var(--u) * 1.6)); }
+  #act { position: fixed; right: 16px; bottom: calc(110px + var(--u) * 3); width: 92px; height: 92px; border-radius: 50%; border: 4px solid var(--ink); background: var(--me); color: #fff; opacity: .4; pointer-events: none; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: 400 20px/1 "Lilita One"; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
+  #act b { font-weight: 400; }
+  #act.can { opacity: 1; }
+  #act.on { box-shadow: 0 0 0 5px var(--glow), 0 0 0 8px var(--ink); animation: beckon .7s infinite alternate; }
+  #uses { display: none !important; }
+  #act { display: flex; }
+  :is([data-phase=ready], [data-phase=play]) #act { visibility: visible; }
+}
+
+/* A phone held sideways: the right side belongs to the thumb. */
+@media (pointer: coarse) and (min-aspect-ratio: 1/1) {
+  [data-phase=ready] #redo { left: 8px; right: auto; bottom: 16px; width: max(130px, var(--u) * 14); font-size: max(13px, var(--u) * 1.5); }
+}
+
+/* Nobody scans the phone in their own hand. */
+@media (pointer: coarse) and (max-width: 1000px) {
+  #take { min-height: 0; }
+  #code, #scan, #aside #last { display: none; }
+  #score { font-size: calc(var(--u) * 8); }
+  #end > .sheet:first-child { gap: calc(var(--u) * 1); padding-block: calc(var(--u) * 1.4); }
+}
+
+/* A phone held upright: the roofs on top, room for two thumbs below. */
+@media (max-aspect-ratio: 1/1) {
+  .warm #card { transform: none; }
+  :root { --u: 1.9vw; }
+  #game { grid-template-rows: auto 60vw auto 1fr; align-content: start; }
+  #top { grid-template-columns: 1fr auto; padding: 2vw 3vw; row-gap: 1vw; }
+  #clock { grid-column: 2; grid-row: 1 / 3; }
+  #team { justify-content: flex-start; }
+  #card { margin-top: 5vw; max-width: 94vw; height: auto; min-height: 13vw; padding-block: 1.5vw; }
+  #card { position: relative; }
+  #hint { position: absolute; top: calc(100% + 4vw); left: 50%; translate: -50% 0; font-size: 4vw; }
+  #act { right: 22vw; bottom: 13vh; width: 26vw; height: 26vw; }
+  #redo, [data-phase=ready] #redo { bottom: 3vh; left: 41vw; width: max-content; max-width: 66vw; white-space: normal; justify-content: center; padding: 2vw 4vw; font-size: 4vw; }
+  [data-phase=show]#game { grid-template-rows: auto 1fr 0; }
+  #watch { flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 14vh; gap: 6vw; }
+  #watch p { font-size: 4.4vw; text-align: center; max-width: 92vw; }
+  #beat { font-size: 9vw; }
+  #call, .warm #call { width: 88vw; top: calc(env(safe-area-inset-top) + 92vw); bottom: auto; translate: -50% 0; }
+  #call-next { font-size: 8vw; }
+  #call-news { font-size: 4.4vw; }
+  #call-pass { font-size: 3.6vw; }
+  #target { font-size: 3.2vw; }
+  [data-phase=title]#game { grid-template-rows: 26vw 60vw 1fr; }
+  [data-phase=title]#game #room { margin-right: 0 !important; }
+  #title, #title:has(#board-box[hidden]):has(#last[hidden]) { grid-template: "logo" 24vw "." 62vw "start" auto "aside" 1fr / 1fr; gap: 3vw; }
+  h1 { font-size: 12vw !important; }
+  #start #loop { top: 21vw; font-size: 3.4vw; }
+  #start { flex-direction: column; gap: 3vw; text-align: center; }
+  #start p { font-size: 3.8vw; }
+  #aside { width: 86vw; align-self: start; }
+  #rooftops { margin-right: 0; order: -1; }
+  #board li:nth-child(n+3) { display: none; }
+  nav span { width: 46vw; font-size: 4.4vw; }
+  #end { flex-direction: column; overflow: auto; }
+  #end { justify-content: flex-start; padding: 4vw 0 4vw; }
+  /* Beside the score there is room for them. Below they would sit on the picture. */
+  [data-phase=end] menu { position: absolute; top: 6vw; right: 8vw; bottom: auto; }
+  [data-phase=title] menu { top: 1.5vw; right: 1.5vw; bottom: auto; }
+  .kept menu { right: 6.5vw !important; }
+  .kept #photo { width: min(62vw, 88vw - 124px); height: auto; aspect-ratio: 4 / 5; }
+  #watch:has(#have:not([hidden])) { padding-right: 0; }
+  .kept #theirs { font-size: 5vw; }
+  .kept #how { font-size: 3.6vw; max-width: 34ch; }
+  [data-phase=end].down menu { visibility: hidden; }
+  [data-phase=end].down :is(#home, #mute) { visibility: hidden; }
+  #dare { font-size: 7vw; }
+  #score { font-size: 21vw; }
+  #next { font-size: 6vw; }
+  #end > .sheet, #end > .sheet:first-child { padding-block: 5vw; gap: 3vw; flex: none; min-height: 0; width: 88vw; }
+  #take { flex-direction: column; }
+  #take > div { width: auto; }
+  #photo { width: 80vw; height: 100vw; }
+  #sides div { flex-direction: column; }
+}
+
+/* A screen that stands upright at a booth: nobody scrolls there, so everything fits, the code too. */
+@media (max-aspect-ratio: 1/1) and (min-width: 600px) {
+  #redo, [data-phase=ready] #redo { left: 45vw; max-width: 78vw; font-size: 2.8vw; }
+  #act { right: 14vw; bottom: 10vh; width: 15vw; height: 15vw; }
+  #end { justify-content: safe center; gap: 3vw; padding: 2vw 0; }
+  #end > .sheet, #end > .sheet:first-child { padding-block: 2.5vw; gap: 1.8vw; }
+  #score { font-size: 14vw; }
+  #next { font-size: 4.5vw; }
+  #take { flex-direction: row; align-items: center; justify-content: space-evenly; }
+  #photo { width: 44vw; height: 55vw; }
+  #take > div { width: 34vw; }
+  #code { width: 34vw; height: 34vw; }
+  [data-phase=end] menu { top: 1.5vw; right: 1.5vw; }
+  .kept #take { flex-direction: column; }
+  .kept #take > div { width: 60vw; }
+}
+/* The same on a tablet, which is less tall. */
+@media (max-aspect-ratio: 1/1) and (min-aspect-ratio: 13/20) and (min-width: 600px) {
+  #score { font-size: 11vw; }
+  #end > .sheet, #end > .sheet:first-child { padding-block: 2vw; gap: 1.4vw; }
+  #photo { width: 38vw; height: 47.5vw; }
+}
+@media (max-aspect-ratio: 1/1) {
+  :is([data-phase=title], [data-phase=sides], [data-phase=end]) #mute.asleep::before { top: auto; right: auto; left: 50%; bottom: 1.5vw; translate: -50% 0; font-size: 3vw; }
+}
