@@ -138,7 +138,7 @@ class Screen(private val app: App) {
         // With all nine lit the clock stands at the time that was left: that is what counts.
         val won = f.asleep && game?.warmUp != true
         val left = TURN_TICKS - if (won) f.takenAt.max() else f.tick
-        say("clock", (ceil(left * 10.0 / TICKS_PER_SECOND) / 10).asDynamic().toFixed(1) as String)
+        say("clock", if (won) seconds(left - 1) else (ceil(left * 10.0 / TICKS_PER_SECOND) / 10).asDynamic().toFixed(1) as String)
         find("clock").className = if (won) "won" else if (game?.hurry == true) "fast" else if (left > 3 * TICKS_PER_SECOND) "" else if (left > TICKS_PER_SECOND) "late" else "last"
         // Lit lanterns first, in the order they were lit.
         val by = f.takenAt.indices.filter { f.takenAt[it] >= 0 }.sortedBy { f.takenAt[it] }.map { f.takenBy[it] }

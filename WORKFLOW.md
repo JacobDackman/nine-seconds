@@ -36,8 +36,8 @@ before believing a clean report. And it can be wrong: it wanted a variable to be
 ## 2. A solver that asks unkind questions
 
 The rules use whole numbers only, so a run is the same on every machine and can be stored as its inputs. That made a
-solver cheap: it tries tens of thousands of runs per rooftop and keeps the best one in which five runners light all nine
-lanterns without being caught. How many tries each took is in [docs/solver.txt](docs/solver.txt).
+solver cheap: it plays about 400 whole runs a second on one processor core and keeps the best one in which five runners light all nine
+lanterns without being caught. How each search went is in [docs/solver.txt](docs/solver.txt).
 
 It then answered a question nobody likes to ask of their own level design: *does it need the team at all?* `lab needs`
 tries to win each rooftop with one power taken away. On the first rooftops the answer was often no. They were
@@ -50,10 +50,10 @@ planner only let him leap when that beat the best way it knew, and the best way 
 always stood at the edge and walked off. One comparison was wrong. With it fixed, three rooftops were redrawn around islands that only Bolt
 reaches and a catwalk that only fog hides.
 
-Now the search finds no win on seven of the nine rooftops without some particular runner, each of the five is
-that runner somewhere, and the last rooftop takes them all. "Finds no win" is not a proof that there is none, but on that rooftop all
-four searches with everybody won, and none did with anybody missing. A test plays its winning run five more times, each time with one
-button left alone, and expects it to fall apart.
+Now the search finds no win on seven of the nine rooftops without some particular runner: Span on six, Mist on two, and
+Bolt, the one it had grounded, on three. It also corrected us once more. For a few hours this page said that the last
+rooftop takes all five. A longer search then won it without Brick's button, and without Jig's, so that sentence is gone.
+"Finds no win" is not a proof that there is none either. It is the best that four searches could do.
 
 Every rooftop has its winning run in the code, and a test plays all nine again. When a rule changes, old proofs
 fail, and a rooftop can't ship until it is proven again. That happened six times.

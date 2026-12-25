@@ -46,9 +46,9 @@ Kotlin Multiplatform, no game engine and no libraries beyond Kotlin's own.
   QR code and a link. The score isn't in the code: it is counted by playing the run again, so nobody can type one in.
 - **No rooftop ships that can't be won.** `lab prove` searches for a perfect run on each and writes it to `Proofs.kt`,
   and a test replays all nine. "See a perfect run" in the game shows them.
-- **Powers have to matter.** `lab needs` tries to win every rooftop without each runner's power. The rooftops were redrawn
-  until the search found no win on seven of the nine without some runner, and none on the last without any of the five.
-  Its results are in [docs/solver.txt](docs/solver.txt).
+- **Powers have to matter.** `lab needs` tries to win every rooftop without each runner's power. On seven of the
+  nine it finds no win without some particular runner: Span on six, Bolt on three, Mist on two. The search can
+  always do without Brick or Jig alone. Every result is in [docs/solver.txt](docs/solver.txt).
 - **The band is the team.** Every runner is an instrument that plays while they run. With each turn the tune fills up.
 - **Everybody can read it.** The owls' light has stripes as well as color, every runner has a shape of their own, and
   the page respects reduced motion.

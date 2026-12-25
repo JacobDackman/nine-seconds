@@ -18,7 +18,7 @@ class MapsTest {
     }
 
     @Test
-    fun theLastRooftopTakesAllFivePowers() {
+    fun theWinningRunOfTheLastRooftopUsesAllFivePowers() {
         // The winning run falls apart as soon as any one of the five leaves their button alone.
         val proof = assertNotNull(Replay.decode(PROOFS.last()))
         for (r in Runner.entries) {
