@@ -51,7 +51,7 @@ class Poster(private val run: Entry, private val stage: Stage, private val code:
     fun watch(on: Pen, tick: Int) {
         val f = at(tick)
         val paths = trails.mapIndexed { who, trail -> trail.take(tick / Reel.TRAIL_TICKS + 1) + (f.runners[who].x to f.runners[who].y) }
-        paint(on, f, paths, "${f.takenAt.count { it >= 0 }} lit, ${seconds(TURN_TICKS - tick)} s left", live = true)
+        paint(on, f, paths, "${f.takenAt.count { it >= 0 }} lit, ${seconds(TURN_TICKS - 1 - if (f.asleep) f.takenAt.max() else minOf(tick, TURN_TICKS - 1))} s left", live = true)
     }
 
     fun at(tick: Int): Frame {

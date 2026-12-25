@@ -87,6 +87,7 @@ What tripped them up was fixed before the next pair came.
 | Pair 1, desktop / phone | 4.2 / 3.2 | 4.2 / 4.2 | 4.6 / 4.6 | 3.7 / 3.6 | 3.8 / 3.7 |
 | Pair 2 | 4.2 / 3.7 | 4.6 / 4.2 | 4.7 / 4.5 | 4.5 / 4.3 | 4.3 / 3.8 |
 | Pair 3 | 4.2 / 4.0 | 4.4 / 4.3 | 4.6 / 4.7 | 4.3 / 4.4 | 4.2 / 4.1 |
+| Pair 4, with the new rooftops | 4.4 / 4.4 | 4.4 / 4.2 | 4.5 / 4.5 | 4.2 / 4.0 | 4.0 / 3.9 |
 
 What they changed:
 
@@ -95,6 +96,8 @@ What they changed:
 - **Pair 2** pressed the button and nothing happened, without a reason. Now the runner says why: *No gap here. Too far
   from an owl.* Fog and dummies got a dial that shows how long they last. Rescues are announced.
 - **Pair 3** wanted to repair one runner without starting over. Now every runner may take their turn again once.
+- **Pair 4** stood at a gap and read *No gap here*, and stood behind a lantern that stayed dark. Now the hands forgive more
+  and the labels are true. Their whole diaries, wrong guesses and all, are in [docs/players](docs/players).
 
 **What this can't tell.** The game's clock stood still while the AI players were thinking, because they are slower than
 people. So they say whether the game is clear, and nothing about whether nine seconds feel too short. Only people can

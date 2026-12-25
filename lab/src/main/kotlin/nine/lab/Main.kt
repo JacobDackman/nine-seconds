@@ -1,11 +1,14 @@
 package nine.lab
 
+import nine.Event
 import nine.GameMap
 import nine.LIGHTS
 import nine.MAPS
 import nine.PROOFS
 import nine.Replay
 import nine.Runner
+import nine.TURN_TICKS
+import nine.Track
 import nine.World
 import java.io.File
 import java.util.Locale
@@ -48,8 +51,10 @@ private fun <A, T> each(things: List<A>, work: (A) -> T): List<T> = things.paral
  * begin from the run that won, so that they only have to mend it.
  */
 private fun needs(millis: Long, maps: List<GameMap>) {
-    val whole = each(maps.flatMap { m -> List(STARTS) { m to it } }) { (m, seed) -> m to Solver(m, seed).solve(millis, first = true) }
-        .groupBy({ it.first }, { it.second })
+    val whole = maps.associateWith { mutableListOf<Outcome>() }
+    fun open() = maps.filter { m -> whole.getValue(m).none { it.lights == LIGHTS } }
+    for (round in 0 until ROUNDS) each(open().flatMap { m -> List(STARTS) { m to round * STARTS + it } }) { (m, seed) -> m to Solver(m, seed).solve(millis, first = true) }
+        .forEach { (m, o) -> whole.getValue(m) += o }
     println("The most lanterns found in $STARTS searches of ${millis / 1000} s each. A dash is all nine.")
     for ((m, found) in whole) {
         val best = found.maxBy { it.lights }
@@ -59,12 +64,15 @@ private fun needs(millis: Long, maps: List<GameMap>) {
         val won = whole.getValue(m).firstOrNull { it.lights == LIGHTS }
         (m to r) to Solver(m, seed, idle = r).solve(millis, first = true, from = won?.plan).lights
     }.groupBy({ it.first }, { it.second }).entries.groupBy { it.key.first }.forEach { (m, all) ->
-        println("%-16s everybody - (%d of %d)".format(m.name, whole.getValue(m).count { it.lights == LIGHTS }, STARTS) +
+        println("%-16s everybody - (%d of %d searches)".format(m.name, whole.getValue(m).count { it.lights == LIGHTS }, whole.getValue(m).size) +
             all.joinToString("") { (key, n) -> "  without ${key.second.joinToString("+") { it.label }} ${if (n.max() == LIGHTS) "-" else "${n.max()}"}" })
     }
 }
 
 private const val STARTS = 4
+
+/** How often that is tried for a rooftop that is hard to win with everybody. */
+private const val ROUNDS = 6
 
 private fun people(maps: List<Int>) = each(maps) { m ->
     MAPS[m].name + listOf(2 to 100, 6 to 40).joinToString("") { (ideas, games) ->
@@ -76,6 +84,20 @@ private fun people(maps: List<Int>) = each(maps) { m ->
     }
 }.forEach(::println)
 
+/** The same run without the presses that did nothing: they would only confuse whoever watches. */
+private fun quiet(map: GameMap, tracks: List<Track>): List<Track> {
+    val world = World(map, tracks)
+    val idle = mutableSetOf<Pair<Int, Int>>()
+    while (!world.done) {
+        val tick = world.tick
+        world.step()
+        for (e in world.events) if (e.kind == Event.Kind.NOPE) {
+            for (held in generateSequence(tick) { it + 1 }.takeWhile { tracks[e.who].button(it) }) idle += e.who to held
+        }
+    }
+    return tracks.mapIndexed { who, t -> Track().apply { for (tick in 0 until TURN_TICKS) add(t.way(tick), t.button(tick) && who to tick !in idle) } }
+}
+
 private fun prove(file: File, seconds: Int, maps: List<Int>) {
     val runs = PROOFS.toMutableList()
     // With cores to spare, several searches start from different places and the best one counts.
@@ -84,13 +106,14 @@ private fun prove(file: File, seconds: Int, maps: List<Int>) {
         val (solver, best) = each(List(searches) { m + it * MAPS.size }) { seed ->
             Solver(MAPS[m], seed).let { it to it.trim(it.solve(seconds * 1000L)) }
         }.maxBy { (_, o) -> o.value }
-        val replay = Replay(m, 0, best.tracks)
+        val replay = Replay(m, 0, quiet(MAPS[m], best.tracks))
         check(World.play(MAPS[m], Replay.decode(replay.encode())!!.tracks).lightsTaken == best.lights)
         println("%-16s %d lanterns, the last at %.1f s, %d caught, %d runs tried".format(Locale.ROOT, MAPS[m].name, best.lights, best.world.lastLight / 60.0, best.world.bodies.count { it.caught }, solver.played))
         // The run known so far stays if it still wins and is no slower.
-        val known = World.play(MAPS[m], Replay.decode(PROOFS[m])!!.tracks)
+        val old = quiet(MAPS[m], Replay.decode(PROOFS[m])!!.tracks)
+        val known = World.play(MAPS[m], old)
         if (known.lightsTaken < best.lights || (best.lights == LIGHTS && best.world.lastLight < known.lastLight)) m to replay.encode()
-        else (m to PROOFS[m]).also { println("%-16s keeps its run: %d lanterns, the last at %.1f s".format(Locale.ROOT, MAPS[m].name, known.lightsTaken, known.lastLight / 60.0)) }
+        else (m to Replay(m, 0, old).encode()).also { println("%-16s keeps its run: %d lanterns, the last at %.1f s".format(Locale.ROOT, MAPS[m].name, known.lightsTaken, known.lastLight / 60.0)) }
     }.forEach { (m, code) -> runs[m] = code }
     file.writeText(
         "package nine\n\n/** A perfect run for each rooftop, found by `lab prove`. The tests play them, so no rooftop ships that can't be won. */\n" +
