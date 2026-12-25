@@ -30,6 +30,10 @@ class Body(val who: Int, start: Spot) {
     /** The last tick the button found nothing to do, or -1. */
     var nopeAt = -1
 
+    /** The lantern last left to somebody before them, and the last tick they were at it, or -1. */
+    var left = -1
+    var leftAt = -1
+
     /** Ticks a lookout has had this runner in view. */
     var seen = 0
 
@@ -52,8 +56,11 @@ class Patch(val x: Int, val y: Int, val since: Int, val until: Int)
 /**
  * The game itself. Every runner so far moves at once, each from their own [Track]. Whoever is playing adds
  * to the last track just before each [step]. The same tracks always give the same run.
+ *
+ * Runners leave each other's lanterns alone: what somebody before them is going to light, by [promises], costs
+ * the later ones no match.
  */
-class World(val map: GameMap, private val tracks: List<Track>) {
+class World(val map: GameMap, private val tracks: List<Track>, private val promises: List<IntArray> = promises(map, tracks)) {
     var tick = 0
         private set
     val bodies = tracks.indices.map { Body(it, map.starts[it]) }
@@ -383,6 +390,12 @@ class World(val map: GameMap, private val tracks: List<Track>) {
         for (b in bodies) for ((i, l) in map.lights.withIndex()) {
             if (takenAt[i] >= 0 || b.matches == 0) continue
             if (!near(b.x, b.y, l.x, l.y, REACH) && !near(b.x, b.y, l.x, l.y - LANTERN_HEIGHT, REACH)) continue
+            val owner = promises[b.who][i]
+            if (owner >= 0 && !bodies[owner].caught) {
+                if (!b.caught) b.leftAt = tick
+                b.left = i
+                continue
+            }
             if (b.caught) {
                 if (!missed[i]) b.matches--
                 missed[i] = true
@@ -413,6 +426,16 @@ class World(val map: GameMap, private val tracks: List<Track>) {
         /** Where a lookout looks when nothing draws its eye. */
         fun patrol(l: Lookout, tick: Int) =
             (l.facing + l.sweep * sine((tick + l.phase) * CIRCLE / l.period) / TILE).mod(CIRCLE)
+
+        /**
+         * Who before each runner is going to light which lantern, or -1: what the run was like without that runner and
+         * those after. Whoever plays has seen a tick over these. The last track may still be empty.
+         */
+        fun promises(map: GameMap, tracks: List<Track>): List<IntArray> {
+            val all = mutableListOf(IntArray(map.lights.size) { -1 })
+            for (n in 1 until tracks.size) all += World(map, tracks.take(n), all.toList()).also { while (!it.done) it.step() }.takenBy
+            return all
+        }
 
         /** Plays finished tracks to the end. */
         fun play(map: GameMap, tracks: List<Track>) = World(map, tracks).also { while (!it.done) it.step() }

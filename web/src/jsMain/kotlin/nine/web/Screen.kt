@@ -49,6 +49,7 @@ class Screen(private val app: App) {
             li.appendChild(canvas(96, 96).also { bust(it, r.ordinal) })
         }
     }
+    private val sheets = find("end")
     private val staff = Staff(app, ::find) { save() }
 
     init {
@@ -121,6 +122,7 @@ class Screen(private val app: App) {
         stage.draw(f, if (game?.over == true) -1 else game?.me ?: -1, time, game?.takeIf { it.me >= 0 }, key,
             names = game?.phase == Game.Phase.SHOW || app.place == App.Place.WATCH, earlier = game?.takeIf { it.slow }?.earlier, part = game?.part ?: 1.0, best = game?.best ?: -1)
         find("mute").classList.toggle("off", app.sound.muted)
+        root.classList.toggle("down", sheets.scrollTop > 30)
         status(f, game)
         if (app.place != App.Place.END && app.place != App.Place.KEEP) {
             seen -= "end"
@@ -154,7 +156,8 @@ class Screen(private val app: App) {
             li.classList.toggle("goal", goal != null && i == goal.lights - 1)
             if (i < by.size) li.style.setProperty("--by", TINTS[by[i]])
         }
-        say("target", goal?.let { if (it.lights == LIGHTS) "To beat: 9 with ${seconds(it.left)}\u00a0s left" else "To beat: ${it.lights} by ${it.crew}" }.orEmpty())
+        say("target", goal?.let { if (it.lights == LIGHTS) "To beat: 9 with ${seconds(it.left)}\u00a0s left" else "To beat: ${it.lights} by ${it.crew}" }
+            ?: if (game?.me == 0 && game.phase == Game.Phase.READY && !game.warmUp) rooftop(app.map) else "")
         for ((i, li) in team.withIndex()) {
             li.hidden = i >= f.map.starts.size
             li.classList.toggle("now", i == game?.me)
@@ -175,7 +178,7 @@ class Screen(private val app: App) {
                 game.again -> "Once more!"
                 game.over -> "You were both of them!"
                 game.warmUp -> "Back in time!"
-                game.news.out -> "An owl saw $me!"
+                game.news.out -> "An owl saw ${names(game.news.lost + me)}!"
                 game.lastWord -> "$lit of $LIGHTS"
                 next == null -> "Now all five at once!"
                 else -> "Next: ${next.label}"
@@ -190,7 +193,7 @@ class Screen(private val app: App) {
                 game.news.lost.isNotEmpty() -> "But this time an owl saw ${names(game.news.lost)}."
                 game.news.again.isNotEmpty() -> "${names(game.news.again)} got a little further. Then an owl saw them after all."
                 game.news.saved.isNotEmpty() -> "You saved ${names(game.news.saved)} from the owl!"
-                game.news.idle -> "$me did nothing up there. Take the turn again?".takeIf { game.mayRedo } ?: "$me will do that again beside you."
+                game.news.idle -> "$me lit nothing this time. Take the turn again?".takeIf { game.mayRedo } ?: "$me will do that again beside you."
                 game.lastWord -> "Redo this last turn, or watch all five at once."
                 next == null -> "Everybody watch."
                 else -> "$me will do all of that again beside you."
@@ -250,7 +253,7 @@ class Screen(private val app: App) {
     private fun title() {
         val lit = app.frame.takenAt.count { it >= 0 }
         say("loop", if (app.broken) "That code is damaged. Scan it again." else (if (app.shown == 1) "1 runner, " else "${app.shown} runners, ") + if (lit == 1) "1 lantern" else "$lit lanterns")
-        say("rooftop", MAPS[app.map].name)
+        say("rooftop", rooftop(app.map))
         find("rooftops").hidden = app.booth.map != null
         say("event", app.booth.event.ifEmpty { "Best crews" })
         val best = app.board.best(app.map).take(BOARD_ROWS)
@@ -271,6 +274,8 @@ class Screen(private val app: App) {
             code(last, find("last-code") as HTMLCanvasElement)
         }
     }
+
+    private fun rooftop(map: Int) = "${map + 1}. ${MAPS[map].name}"
 
     /** The two teams' lanterns of the day, as a tug of war. */
     private fun tally(box: Int) {
@@ -305,7 +310,9 @@ class Screen(private val app: App) {
     private fun end(time: Double) {
         val e = app.kept ?: return
         tally(2)
-        for (id in listOf("next", "again")) find(id).style.setProperty("--ready", "${(app.patience * 100).toInt()}%")
+        // Which key goes on, as soon as it does.
+        val key = mapOf(Input.Kind.KEYS to "Space", Input.Kind.PAD to "Press")[app.input.kind].takeIf { app.patience >= 1 && app.place == App.Place.END }
+        for (id in listOf("next", "again")) find(id).dataset["key"] = key.takeIf { (id == "next") == app.shouldGoOn }.orEmpty()
         changed("end", e.code) {
             say("score", "${e.lights} of $LIGHTS")
             say("verdict", when (e.lights) {
@@ -327,7 +334,8 @@ class Screen(private val app: App) {
                     e.beats(goal) -> if (e.lights == goal.lights) "You were faster than ${goal.crew}!" else "You beat ${goal.crew}!"
                     else -> "${goal.crew} still lead with ${goal.lights}" + if (goal.lights == e.lights) ", only faster." else "."
                 },
-                if (rank == 1) "Best run on ${MAPS[e.replay.map].name} today." else "Number $rank on ${MAPS[e.replay.map].name} today.",
+                // Whoever came with a run that is still better knows that this one isn't the best.
+                if (rank == 1) "Best run on ${MAPS[e.replay.map].name} today.".takeIf { goal == null || !goal.beats(e) } else "Number $rank on ${MAPS[e.replay.map].name} today.",
                 if (e.lights == LIGHTS) "${seconds(e.left)}\u00a0s left on the clock." else null,
                 if (caught.isEmpty() || goal != null) null else "Caught: ${names(caught)}.",
             ).joinToString(" "))

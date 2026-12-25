@@ -119,7 +119,7 @@ h1 span:last-child { color: var(--paper); }
 #sides button.on { scale: 1.08; }
 #sides p { min-height: 0; padding: calc(var(--u) * 1) calc(var(--u) * 2); font-weight: 800; }
 nav { display: flex; align-items: center; gap: calc(var(--u) * 1.4); font: 400 calc(var(--u) * 2.6)/1 "Lilita One"; }
-nav span { width: calc(var(--u) * 18.5); white-space: nowrap; font-size: calc(var(--u) * 2.1); text-align: center; padding: calc(var(--u) * .7) calc(var(--u) * 1); background: var(--paper); border: var(--line) solid var(--ink); border-radius: calc(var(--u) * 1.2); }
+nav span { width: calc(var(--u) * 20.5); white-space: nowrap; font-size: calc(var(--u) * 2.1); text-align: center; padding: calc(var(--u) * .7) calc(var(--u) * 1); background: var(--paper); border: var(--line) solid var(--ink); border-radius: calc(var(--u) * 1.2); }
 #rooftops { margin-right: max(calc(var(--u) * 5), var(--corner, 0px)); }
 nav button { font-size: calc(var(--u) * 2.8); padding: calc(var(--u) * .4) calc(var(--u) * 1.4) calc(var(--u) * .7); background: var(--paper); box-shadow: none; }
 
@@ -136,18 +136,20 @@ nav button { font-size: calc(var(--u) * 2.8); padding: calc(var(--u) * .4) calc(
 .crew { font-size: calc(var(--u) * 2.4); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: calc(var(--u) * 1.2); }
 #detail { max-width: 30ch; font-size: calc(var(--u) * 1.8); }
 #end > .sheet:first-child { width: calc(var(--u) * 31); padding: calc(var(--u) * 1.8) calc(var(--u) * 1.6); gap: calc(var(--u) * 1.2); }
-/* A button on a gamepad or a key counts once this has filled up. */
-#end .big { --ready: 100%; background: linear-gradient(90deg, var(--glow) var(--ready), #fff0b8 var(--ready)); }
+/* The key that does the same, once it does. */
+#end .big { position: relative; }
+#end .big[data-key]:not([data-key=""])::after { content: attr(data-key); position: absolute; right: calc(var(--u) * -1); top: calc(var(--u) * -1.3); padding: calc(var(--u) * .5) calc(var(--u) * .9); border-radius: calc(var(--u) * .8); background: var(--ink); color: var(--paper); font: 800 calc(var(--u) * 1.4)/1 Figtree; }
 #more { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * .8); width: 100%; }
 #more:has(#next.big) { flex-direction: column; align-items: center; }
 #more #next.plain { width: auto; font-size: calc(var(--u) * 1.6); padding-inline: calc(var(--u) * 1.2); }
-#theirs, #dare { display: none; }
+#theirs, #dare, #how { display: none; }
 /* A run that came with a link: nothing but the picture, and what to do with it. */
-.kept #end > .sheet:first-child, .kept #scan { display: none; }
+.kept #end > .sheet:first-child, .kept #scan, .kept #code { display: none; }
 .kept #theirs { display: block; font: 400 calc(var(--u) * 2.6)/1.15 "Lilita One"; }
 .kept #theirs b { font-weight: 400; }
 .kept #dare-score { color: #d1501f; }
 .kept #dare { display: block; width: 100%; }
+.kept #how { display: block; max-width: 26ch; font-size: calc(var(--u) * 1.7); }
 #take { flex-direction: row; gap: calc(var(--u) * 2.4); padding: calc(var(--u) * 2); }
 #take > div { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1.6); width: calc(var(--u) * 21); }
 #film { --held: 0%; background: linear-gradient(90deg, var(--glow) var(--held), #fff var(--held)); }
@@ -250,16 +252,19 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   #aside { width: 86vw; align-self: start; }
   #rooftops { margin-right: 0; order: -1; }
   #board li:nth-child(n+3) { display: none; }
-  nav span { width: 38vw; font-size: 4.4vw; }
+  nav span { width: 46vw; font-size: 4.4vw; }
   #end { flex-direction: column; overflow: auto; }
   #end { justify-content: flex-start; padding: 4vw 0 4vw; }
   /* Beside the score there is room for them. Below they would sit on the picture. */
   [data-phase=end] menu { position: absolute; top: 6vw; right: 8vw; bottom: auto; }
   [data-phase=title] menu { top: 1.5vw; right: 1.5vw; bottom: auto; }
-  .kept menu { position: fixed; top: auto !important; bottom: 3vw; right: 7vw !important; }
-  .kept #photo { width: 62vw; height: 77.5vw; }
+  .kept menu { right: 6.5vw !important; }
+  .kept #photo { width: min(62vw, 88vw - 124px); height: auto; aspect-ratio: 4 / 5; }
   #watch:has(#have:not([hidden])) { padding-right: 0; }
   .kept #theirs { font-size: 5vw; }
+  .kept #how { font-size: 3.6vw; max-width: 34ch; }
+  [data-phase=end].down menu { visibility: hidden; }
+  [data-phase=end].down :is(#home, #mute) { visibility: hidden; }
   #dare { font-size: 7vw; }
   #score { font-size: 21vw; }
   #next { font-size: 6vw; }

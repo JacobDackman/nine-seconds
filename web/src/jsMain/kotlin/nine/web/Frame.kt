@@ -20,6 +20,8 @@ class Frame(world: World) {
         val usesLeft = b.usesLeft
         val matches = b.matches
         val nopeAt = b.nopeAt
+        val left = b.left
+        val leftAt = b.leftAt
     }
 
     class Puff(val x: Int, val y: Int, val age: Int, val left: Int)

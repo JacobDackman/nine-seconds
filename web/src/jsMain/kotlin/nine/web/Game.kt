@@ -48,11 +48,14 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
 
     /** Every runner may take their turn again once. */
     private val redone = mutableSetOf<Int>()
+
+    /** This turn is being taken again. For a moment a second press on the same key must not take the one before it, too. */
+    private var anew = false
     private var held = 0
 
     /** On a gamepad: how far the button has been held down for a redo, from 0 to 1. */
     val redoing get() = held.toDouble() / HOLD_TICKS
-    val mayRedo get() = !warmUp && (phase == Phase.PLAY || !news.all) && (if (phase == Phase.REWIND || phase == Phase.PLAY) me else if (phase == Phase.READY) me - 1 else -1).let { it >= 0 && it !in redone }
+    val mayRedo get() = !warmUp && (phase == Phase.PLAY || !news.all) && !(anew && phase == Phase.READY && since < ANEW_TICKS) && (if (phase == Phase.REWIND || phase == Phase.PLAY) me else if (phase == Phase.READY) me - 1 else -1).let { it >= 0 && it !in redone }
 
     /** All five have run and one turn may still be taken again: time to think. */
     val lastWord get() = phase == Phase.REWIND && !warmUp && me == Runner.entries.lastIndex && mayRedo
@@ -184,6 +187,7 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
             return enter(Phase.READY)
         }
         goes = 0
+        anew = false
         before = reel.last
         if (me < reel.map.starts.lastIndex) {
             me++
@@ -215,6 +219,7 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
         catches = rest?.catches().orEmpty()
         trails = trails.take(me)
         sound.ready()
+        anew = true
         enter(Phase.READY)
     }
 
@@ -242,7 +247,9 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
         /** After this many goes at a turn of the warm-up it moves on anyway. */
         const val MOST_GOES = 3
         const val WARM_LINGER = TICKS_PER_SECOND / 2
+        const val ANEW_TICKS = 2 * TICKS_PER_SECOND
         const val HOLD_TICKS = 3 * TICKS_PER_SECOND / 4
+
         /** How many times slower the replay gets, and for which ticks around the ninth lantern. */
         const val SLOW = 4
         const val SLOW_BEFORE = 34

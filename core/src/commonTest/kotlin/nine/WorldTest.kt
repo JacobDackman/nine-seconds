@@ -161,6 +161,21 @@ class WorldTest {
     }
 
     @Test
+    fun runnersLeaveEachOthersLanternsAlone() {
+        // The first runner waits before lighting the lantern in the middle. The second passes it long before that.
+        val map = roof("###########", "#1........#", "#...*....*#", "#2........#", "###########")
+        val slow = track(go(0, 200), go(RIGHT, 60))
+        val fast = track(go(RIGHT, 110))
+        val w = World(map, listOf(slow, fast)).run(100)
+        assertEquals(MATCHES, w.bodies[1].matches, "passing it costs no match")
+        assertEquals(0, w.bodies[1].left)
+        w.run()
+        assertEquals(listOf(0, 1), w.takenBy.take(2))
+        // Without the first runner's word it is free for all.
+        assertEquals(1, World(map, listOf(track(go(0, 1)), fast)).run().takenBy[0])
+    }
+
+    @Test
     fun aLiveTurnAndItsReplayMatch() {
         val random = Random(5)
         val map = MAPS[0]

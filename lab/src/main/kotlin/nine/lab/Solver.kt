@@ -43,10 +43,14 @@ class Solver(private val map: GameMap, seed: Int = 1, private val idle: Set<Runn
     var played = 0
         private set
 
+    /**
+     * Plays a plan. All five are steered at once, on the guess that each lantern goes to the first runner who has it
+     * in mind. What that makes of all nine is then played again by the rules, one runner after the other.
+     */
     fun play(plan: Plan): Outcome {
         played++
         val tracks = Runner.entries.map { Track() }
-        val world = World(map, tracks)
+        val world = World(map, tracks, guess(plan))
         val at = IntArray(tracks.size)
         val bridges = plan[Runner.SPAN.ordinal].filter { it.press }.flatMap { gaps[Gap(it.to, it.face)].orEmpty() }.toSet()
         val walk = waysFor(bridges, false)
@@ -55,14 +59,23 @@ class Solver(private val map: GameMap, seed: Int = 1, private val idle: Set<Runn
             for (b in world.bodies) steer(world, b, plan[b.who], at, if (b.who == Runner.BOLT.ordinal && Runner.BOLT !in idle) fly else walk, tracks[b.who])
             world.step()
         }
-        return Outcome(plan, tracks, world)
+        return Outcome(plan, tracks, world).let { if (it.lights == LIGHTS) byTheRules(it) else it }
+    }
+
+    private fun byTheRules(o: Outcome) = Outcome(o.plan, o.tracks, World.play(map, o.tracks))
+
+    private fun guess(plan: Plan): List<IntArray> {
+        val promised = IntArray(LIGHTS) { -1 }
+        return plan.mapIndexed { who, jobs ->
+            promised.copyOf().also { for (j in jobs) map.lights.indexOf(j.to).let { if (it >= 0 && promised[it] < 0) promised[it] = who } }
+        }
     }
 
     /** Plays one runner by [jobs] with a person's slowness while the runners before follow their tracks. */
-    private fun playTurn(before: List<Track>, jobs: List<Job>, bridges: Set<Spot>): Pair<Track, World> {
+    private fun playTurn(before: List<Track>, promises: List<IntArray>, jobs: List<Job>, bridges: Set<Spot>): Pair<Track, World> {
         val track = Track()
         val who = before.size
-        val world = World(map, before + track)
+        val world = World(map, before + track, promises)
         val at = IntArray(who + 1)
         val ways = waysFor(bridges, who == Runner.BOLT.ordinal)
         var pause = random.nextInt(4, 16)
@@ -88,10 +101,11 @@ class Solver(private val map: GameMap, seed: Int = 1, private val idle: Set<Runn
         lateinit var world: World
         for (r in Runner.entries) {
             val open = if (tracks.isEmpty()) emptySet() else World.play(map, tracks).bridges.toSet()
+            val promises = World.promises(map, tracks + Track())
             val best = List(ideas) {
                 val jobs = List(random.nextInt(1, 5)) { randomJob(r.ordinal) }
                 val laid = if (r == Runner.SPAN) jobs.filter { it.press }.flatMap { gaps[Gap(it.to, it.face)].orEmpty() } else emptyList()
-                playTurn(tracks, jobs, open + laid)
+                playTurn(tracks, promises, jobs, open + laid)
             }.maxBy { (_, w) -> value(w) }
             tracks += best.first
             world = best.second
@@ -180,7 +194,7 @@ class Solver(private val map: GameMap, seed: Int = 1, private val idle: Set<Runn
             }
             if (random.nextInt(200) == 0) best[best.indices.minBy { best[it].value }] = best.maxBy { it.value }
         }
-        return best.maxBy { it.value }
+        return best.map(::byTheRules).maxBy { it.value }
     }
 
     /** Drops every job a plan does as well without. */
@@ -192,7 +206,7 @@ class Solver(private val map: GameMap, seed: Int = 1, private val idle: Set<Runn
             val shorter = play(best.plan.map { jobs -> jobs.filter { n++ != i } })
             if (shorter.value >= best.value) best = shorter else i++
         }
-        return best
+        return byTheRules(best)
     }
 
     private companion object {

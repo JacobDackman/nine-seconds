@@ -22,6 +22,9 @@ private const val SOON_TICKS = 170
 /** Ticks that a runner's name stays over a lantern in the replay. */
 private const val NAME_TICKS = 48
 
+/** Ticks that a runner is told whose lantern they pass. */
+private const val LEFT_TICKS = 40
+
 /** Draws a [Frame] on a canvas that fills the window, with the roofs inside [room]. */
 class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement) {
     private val pen = canvas.pen()
@@ -216,15 +219,16 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         }
     }
 
-    /** What the runner being played changes for those before: whom they save, and whose lantern they take. */
+    /** What the runner being played changes for those before: whom they save, and whose lantern they leave alone. */
     private fun Pen.changes(f: Frame, before: Frame, me: Int) {
         for (b in f.runners) {
             val age = f.safe(b, before) - SAVED_AFTER
             if (age in 0..60) pill(b.x.tiles, b.y.tiles - 1.7 - age * 0.008, "Saved!", "#1f9d57", "#fff", big = true)
         }
-        for ((i, l) in f.map.lights.withIndex()) {
-            val who = before.takenBy[i]
-            if (who >= 0 && f.takenBy[i] == me && f.tick - f.takenAt[i] < 70) pill(l.x.tiles, l.y.tiles - 1.35, "${Runner.entries[who].label} had this one", PAPER, INK)
+        val b = f.runners[me]
+        if (b.leftAt >= 0 && f.tick - b.leftAt < LEFT_TICKS && f.takenAt[b.left] < 0) {
+            val l = f.map.lights[b.left]
+            pill(l.x.tiles, l.y.tiles + 0.75, "${Runner.entries[before.takenBy[b.left]].label} lights this one", PAPER, INK)
         }
     }
 
@@ -314,9 +318,16 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             setLineDash(arrayOf(0.3, 0.2))
             for ((color, width) in listOf("#fff" to 0.16, PAIRS[k] to 0.08)) line(color, width) { seg(plate.first, plate.second, to.first, to.second) }
             setLineDash(arrayOf())
-            pill(plate.first, plate.second + if (plate.second > low) -0.95 else 0.85, "plate", PAPER, INK)
-            val covers = m.lookouts.any { abs(it.at.x.tiles - to.first) < 2 && it.at.y.tiles - to.second in 0.0..2.5 }
-            pill(to.first, to.second + if (to.second > low || covers) -1.05 else 0.95, "gate", PAPER, INK)
+            // Below if that covers nothing, or else above or beside it.
+            fun label(x: Double, y: Double, text: String) {
+                fun free(dx: Double, dy: Double) = y + dy in 0.4..low + 0.3 && x + dx in 0.8..m.width - 0.8 &&
+                    m.lights.none { abs(it.x.tiles - x - dx) < 1.3 && it.y.tiles - y - dy in -0.7..2.0 } &&
+                    m.lookouts.none { abs(it.at.x.tiles - x - dx) < 1.6 && it.at.y.tiles - y - dy in -0.8..1.6 }
+                val (dx, dy) = listOf(0.0 to 0.9, 0.0 to -1.0, -1.7 to 0.0, 1.7 to 0.0).firstOrNull { free(it.first, it.second) } ?: (0.0 to if (y > low) -1.0 else 0.9)
+                pill(x + dx, y + dy, text, PAPER, INK)
+            }
+            label(plate.first, plate.second, "plate")
+            label(to.first, to.second, "gate")
         }
     }
 
@@ -658,9 +669,13 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         for ((_, draw) in things) draw()
     }
 
-    /** The runner being played shows through fog, at least as an outline of themselves. */
+    /** The runner being played and dark lanterns show through fog, at least as an outline of themselves. */
     private fun Pen.hidden(f: Frame, b: Frame.Runner) {
-        if (b.caughtAt >= 0 || f.fogs.none { hypot((it.x - b.x).toDouble(), (it.y - b.y).toDouble()) < FOG_RADIUS + TILE / 2 }) return
+        fun foggy(x: Int, y: Int) = f.fogs.any { hypot((it.x - x).toDouble(), (it.y - y).toDouble()) < FOG_RADIUS + TILE / 2 }
+        globalAlpha = 0.6
+        for ((i, l) in f.map.lights.withIndex()) if (f.takenAt[i] < 0 && foggy(l.x, l.y)) at(l.x.tiles, l.y.tiles + 0.2, LANTERN) { lantern(-1, f.missed[i], 0.0, 0.0) }
+        globalAlpha = 1.0
+        if (b.caughtAt >= 0 || !foggy(b.x, b.y)) return
         globalAlpha = 0.6
         at(b.x.tiles, b.y.tiles + 0.22, FIGURE) { runner(b.who, b.facing, f.tick * 0.34 + b.who, b.moving, if (b.leap > 0) sin(PI * b.leap / LEAP_TICKS) * 0.8 else 0.0) }
         globalAlpha = 1.0
