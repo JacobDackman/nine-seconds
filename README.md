@@ -9,7 +9,7 @@ You play Brick for nine seconds. Then time winds back and you play Span, while B
 Then Bolt, Mist and Jig, until five of your own runs share the same nine seconds: one holds the gate that another
 runs through, one hides a third from the owl. At the end everybody watches all five at once.
 
-**Play it:** https://jacobdackman.github.io/nine-seconds/ (keyboard, gamepad or phone) · **Watch it:** VIDEO_URL
+**Play it:** https://jacobdackman.github.io/nine-seconds/ (keyboard, gamepad or phone) · **Watch it:** https://www.youtube.com/watch?v=vqAkilHMbbs
 
 Made for *Sky's the Limit 2026* by Cloud9 and JetBrains, category Event Mini Game.
 
