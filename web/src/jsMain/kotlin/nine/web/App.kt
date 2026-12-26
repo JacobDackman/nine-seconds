@@ -61,8 +61,9 @@ class App {
 
     /** The name of whoever is playing. They keep it from game to game. */
     private var crew = 0
+    val crewName get() = Crews.name(crew)
 
-    /** Whoever is here has played to the end, so they need no warm-up and keep their name. */
+    /** Whoever is here has played to the end, so they need no warm-up and keep their name. Leaving for the title ends that: the next at the controls may be somebody else. */
     private var known = false
 
     /** What the game being played has to beat. */
@@ -153,16 +154,26 @@ class App {
     /** The staff may come in between two games, never into one. */
     val mayHalt get() = place == Place.TITLE || place == Place.WATCH
 
-    /** Back to the title. [fresh] if whoever played has gone, so the next one begins where every crew does. */
-    fun home(fresh: Boolean = false) {
+    /** Back to the title, where the next crew begins as every crew does. [alone] if nobody is there any more: then a run that a link brought goes, too. */
+    fun home(alone: Boolean = false) {
         game = null
-        if (fresh) known = false
-        if (fresh || day != Board.today()) {
-            day = Board.today()
-            guest = null
-            map = rooftop()
-        }
+        welcome(alone)
         rest(Place.TITLE)
+    }
+
+    private fun welcome(alone: Boolean) {
+        val gone = alone || day != Board.today()
+        if (gone) guest = null
+        // Whoever chose a rooftop and then left before the end may still want it.
+        if (gone || known) map = guest?.replay?.map ?: rooftop()
+        known = false
+        day = Board.today()
+    }
+
+    /** Somebody else takes over right at the score: another name, the first rooftop and the warm-up. */
+    fun newCrew() {
+        welcome(alone = false)
+        play()
     }
 
     /** Shows a run without a mistake on the rooftop just played. */
@@ -201,7 +212,7 @@ class App {
     fun clear() {
         board.clear()
         result = null
-        home(fresh = true)
+        home(alone = true)
     }
 
     fun tick() {
@@ -209,10 +220,7 @@ class App {
         if (halted) return
         if (input.back) return onBack()
         if (input.start) return skip()
-        if (result != null && place != Place.END && ++resultAge > KEEP_SECONDS * TICKS_PER_SECOND) {
-            result = null
-            if (place == Place.TITLE || place == Place.WATCH) known = false
-        }
+        if (result != null && place != Place.END && ++resultAge > KEEP_SECONDS * TICKS_PER_SECOND) result = null
         when (place) {
             Place.TITLE, Place.WATCH -> {
                 val turn = steer()
@@ -223,7 +231,7 @@ class App {
                     side = 3 - side
                     pause = 0
                 }
-                if (input.pressed) play() else if (++pause > SIDES_SECONDS * TICKS_PER_SECOND) home(fresh = true)
+                if (input.pressed) play() else if (++pause > SIDES_SECONDS * TICKS_PER_SECOND) home(alone = true)
             }
             // On somebody's own phone nothing is in a hurry.
             Place.KEEP -> {}
@@ -237,7 +245,7 @@ class App {
                 }
                 val sure = input.pressed && patience >= 1 && calm >= CALM_TICKS
                 calm = if (input.pressed) 0 else calm + 1
-                if (sure) onPress() else if (pause > END_SECONDS * TICKS_PER_SECOND) home(fresh = true)
+                if (sure) onPress() else if (pause > END_SECONDS * TICKS_PER_SECOND) home(alone = true)
             }
         }
     }
@@ -260,7 +268,7 @@ class App {
             sound.end(result!!.lights)
             place = Place.END
             pause = 0
-        } else if (g.idle >= IDLE_SECONDS) home(fresh = true)
+        } else if (g.idle >= IDLE_SECONDS) home(alone = true)
     }
 
     /** A push to the left or right, once each time: -1, 1 or 0. */
@@ -285,7 +293,8 @@ class App {
             if (place == Place.TITLE && shown < backdrop.replay.tracks.size) return build(shown + 1)
             // Whoever scanned a run has seen it now, and may want to have it.
             if (place == Place.WATCH && asked && backdrop === guest) return keep()
-            if (place == Place.TITLE && guest == null && day != Board.today()) home()
+            // Nobody has touched anything for a whole round, or it is another day.
+            if (guest == null && (place == Place.WATCH || day != Board.today())) home(alone = true)
             else rest(if (place == Place.TITLE) Place.WATCH else Place.TITLE)
         }
     }

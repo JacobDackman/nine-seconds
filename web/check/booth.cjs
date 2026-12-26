@@ -86,7 +86,66 @@ const teams = (p, a, b) => answer(p, ([a, b]) => {
   step(5)
 }, [a, b])
 
+/** Today's perfect runs on the board, played for two teams, as after a busy morning. */
+const busy = (p) => answer(p, (runs) => {
+  const d = new Date(), two = (n) => String(n).padStart(2, '0'), day = [d.getFullYear(), two(d.getMonth() + 1), two(d.getDate())].join('-')
+  localStorage.setItem('nine.board', runs.map((r, i) => `${day} ${r} for=${i % 2 ? 'Comets' : 'Foxes'}`).join('\n'))
+  localStorage.setItem('nine.side0', 'Comets')
+  localStorage.setItem('nine.side1', 'Foxes')
+}, [...PROOFS, ...PROOFS, ...PROOFS])
+
 const checks = {
+  async 'the next crew gets a name, a warm-up and the first rooftop of its own'(open) {
+    const p = await open()
+    const phase = () => answer(p, () => game.dataset.phase + (game.classList.contains('warm') ? ' of the warm-up' : ''))
+    const name = () => text(p, 'crew')
+    // Names are drawn at random, and two the same would look like a mistake here.
+    await answer(p, () => { let n = 0; Math.random = () => (n = (n + 0.37) % 1) })
+    await toTheScore(p)
+    const first = await name()
+    await answer(p, () => { next.click(); step(40) })
+    same(await phase(), 'ready', 'the same crew on the next rooftop')
+    await toTheScore(p)
+    same(await name(), first, 'the same crew')
+    await answer(p, () => { others.click(); step(5) })
+    same(await phase(), 'ready of the warm-up', 'a new crew')
+    await answer(p, () => { skip.click(); step(5) })
+    await toTheScore(p)
+    const second = await name()
+    if (!(await text(p, 'detail')).includes('on First Light')) throw new Error('not on the first rooftop: ' + await text(p, 'detail'))
+    if (second === first) throw new Error('both crews are the ' + first)
+    // The other way to hand over: back to the title, and somebody presses Play.
+    await answer(p, () => { home.click(); step(5) })
+    same(await text(p, 'rooftop'), '1. First Light', 'the title')
+    await answer(p, () => { play.click(); step(5) })
+    same(await phase(), 'ready of the warm-up', 'the third crew')
+    // With two teams up, a new crew chooses for itself.
+    await answer(p, () => { home.click(); home.click(); step(5) })
+    await teams(p, 'Comets', 'Foxes')
+    await toTheScore(p)
+    await answer(p, () => { others.click(); step(5) })
+    same(await phase(), 'sides', 'a new crew where two teams play')
+  },
+
+  async 'a run without a lantern is nothing to beat'(open) {
+    const p = await open()
+    let phase = await pad(p, { down: [0] }, 2)
+    await answer(p, () => { skip.click(); step(5) })
+    for (let i = 0; i < 900 && phase !== 'end'; i++) phase = await pad(p, phase === 'ready' ? { x: -1 } : {}, 20)
+    same(await text(p, 'score'), '0 of 9', 'five runners against a wall')
+    if ((await text(p, 'detail')).includes('Best run')) throw new Error('praised for nothing')
+    await answer(p, () => { again.click(); step(5) })
+    same(await text(p, 'target'), '1. First Light', 'nothing to beat')
+  },
+
+  async 'one tap on the house does not end anything'(open) {
+    const p = await open()
+    await answer(p, () => { play.click(); step(40); home.click(); step(5) })
+    same(await answer(p, () => game.dataset.phase), 'ready', 'after one tap')
+    await answer(p, () => { home.click(); step(5) })
+    same(await answer(p, () => game.dataset.phase), 'title', 'after a second one')
+  },
+
   async 'a booth with only a gamepad gets to the score and films the run'(open) {
     const p = await open()
     await toTheScore(p)
@@ -95,8 +154,11 @@ const checks = {
     await untilFilmed(p)
     const taken = () => answer(p, () => document.querySelector('#end [data-key]:not([data-key=""])').id)
     same(await taken(), 'again', 'the button a press takes')
-    await pad(p, { x: 1 }, 5)
-    same(await taken(), 'next', 'after a push to the right')
+    for (const id of ['others', 'next']) {
+      await pad(p, { x: 1 }, 5)
+      same(await taken(), id, 'after a push to the right')
+      await pad(p, {}, 5)
+    }
     await pad(p, {}, 60)
     await pad(p, { down: [0] }, 5)
     same(await text(p, 'target'), '2. The Catwalk', 'the next rooftop')
@@ -177,16 +239,32 @@ const checks = {
         }, ids)
         if (found) throw new Error(`${where} at ${width}x${height}: ${found}`)
       }
-      await clear('title', 'play', 'mute', ...touch ? [] : ['before', 'after', 'rooftop'])
-      await answer(p, () => { play.click(); step(5); skip.click(); step(40) })
+      await clear('title', 'play', 'mute', 'before', 'after', 'rooftop')
+      // A busy day fills every box there is.
+      if (width !== 768) {
+        await busy(p)
+        await p.reload()
+        await p.evaluate(() => document.fonts.ready)
+        await answer(p, () => step(5))
+      }
+      await clear('title on a busy day', 'play', 'mute', 'board-box', 'before', 'after', 'rooftop')
+      await answer(p, () => { play.click(); step(5); if (game.dataset.phase === 'sides') document.getElementById('side-1').click(); step(5); skip.click(); step(40) })
       await clear('first turn', 'card', 'act', 'home', 'mute', 'top')
+      await clear('first turn', 'live', 'home', 'mute')
       for (let phase = await pad(p, { x: 1 }, 30); phase !== 'ready';) phase = await pad(p, null, 40)
       await pad(p, null, 40)
       await clear('second turn', 'who', 'power', 'act', 'redo', 'home', 'mute')
+      await clear('second turn', 'live', 'redo', 'home', 'mute')
       // The score, on the usual screen and on one that stands upright.
       if (!touch && width < 1920) {
-        for (let phase = 'ready'; phase !== 'end';) phase = await pad(p, phase === 'ready' ? { x: 1 } : {}, 40)
-        await clear('score', 'code', 'photo', 'score', 'again', 'film')
+        for (let phase = 'ready'; phase !== 'end';) {
+          phase = await pad(p, phase === 'ready' ? { x: 1 } : {}, 40)
+          if (phase === 'show') await clear('replay', 'moment', 'live', 'skip', 'home', 'mute')
+        }
+        await clear('score', 'code', 'photo', 'score', 'again', 'others', 'film', 'mute', 'home')
+        await clear('score', 'take', 'mute', 'home', 'verdict')
+        await answer(p, () => { home.click(); step(5) })
+        await clear('title after a run', 'board-box', 'last', 'play', 'mute', 'before', 'after')
       }
       await p.close()
     }))

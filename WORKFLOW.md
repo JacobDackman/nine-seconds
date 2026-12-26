@@ -179,6 +179,14 @@ test now does. It also shuts the network off, leaves the staff panel open, walks
 seven screens, from a phone to an upright wall, for anything that lies on top of something else. That last check found
 two more overlaps on the spot.
 
+A fifth auditor did what a queue does: played as one crew, and then as the next. The second crew was greeted with the
+first one's name and got no warm-up. We had tested a game from start to finish many times, but never what comes after
+it. The same auditor pointed out that the replay kept its best trick, slow motion, for crews that light all nine, which
+most don't. So now the game looks for something worth seeing in every run. It plays the run again with one runner's
+button dead and sees which lanterns stay dark: that is how it knows that Span's bridge carried Bolt. The first version
+of that crashed for crews whose best moment was somebody's last lantern, because it tried to list the helpers of a
+runner who had none. The compiler was content. Playing a few bad runs in a browser found it.
+
 The third auditor also found sentences in these documents that weren't true, one of them about gamepads. They are
 corrected.
 

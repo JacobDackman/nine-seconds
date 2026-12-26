@@ -48,9 +48,9 @@ class Board {
         })
     }
 
-    /** The best runs of today on a rooftop, or of all days if there are none yet. */
+    /** The best runs of today on a rooftop, or of all days if there are none yet. A run without a lantern is nothing to beat. */
     fun best(map: Int): List<Entry> {
-        val here = entries.filter { it.replay.map == map }
+        val here = entries.filter { it.replay.map == map && it.lights > 0 }
         return here.filter { it.day == today() }.ifEmpty { here }.sortedWith(ORDER)
     }
 

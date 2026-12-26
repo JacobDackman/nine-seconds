@@ -15,6 +15,9 @@ class Track {
         if (length < TURN_TICKS) ticks[length++] = (way + if (button) BUTTON_BIT else 0).toByte()
     }
 
+    /** The same way, but nobody ever presses the button. */
+    fun withoutButton() = Track().also { for (t in 0 until length) it.add(way(t), false) }
+
     override fun equals(other: Any?) = other is Track && length == other.length && ticks.contentEquals(other.ticks)
     override fun hashCode() = ticks.contentHashCode()
 

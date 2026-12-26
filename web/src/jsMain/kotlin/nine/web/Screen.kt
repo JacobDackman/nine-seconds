@@ -34,6 +34,9 @@ private const val LONG_NAMES = 20
 /** How many runs the title lists. */
 private const val BOARD_ROWS = 5
 
+/** The same during a game, on a screen that has room for it. The crew that plays comes on top of that. */
+private const val LIVE_ROWS = 3
+
 /** A code with more dots than this is hard to scan, so then it gives up some of its spare parts. */
 private const val EASY_VERSION = 12
 
@@ -62,6 +65,7 @@ class Screen(private val app: App) {
         click("play") { app.play() }
         click("again") { app.play() }
         click("next") { app.goOn() }
+        click("others") { app.newCrew() }
         click("home") { leave() }
         app.onBack = { leave() }
         app.onTurn = { turn -> choose(turn) }
@@ -110,14 +114,14 @@ class Screen(private val app: App) {
     private var chosen = "again"
 
     private fun choose(turn: Int) {
-        val all = listOf("again", "next", "perfect", "rename").filter { !find(it).hidden }
+        val all = listOf("again", "others", "next", "perfect", "rename").filter { !find(it).hidden }
         chosen = all[(all.indexOf(chosen) + turn).mod(all.size)]
     }
 
     /** Leaves for the title. In the middle of a game it takes a second press, for nobody wants to lose a run by a slip. */
     private fun leave() {
         val b = find("home")
-        val busy = app.place == App.Place.GAME && app.game?.warmUp == false && app.game?.phase != Game.Phase.SHOW && (app.game?.me != 0 || app.game?.phase != Game.Phase.READY)
+        val busy = app.place == App.Place.GAME && app.game?.phase != Game.Phase.SHOW
         if (busy && !b.classList.contains("sure")) {
             b.classList.add("sure")
             window.setTimeout({ b.classList.remove("sure") }, 3000)
@@ -142,7 +146,8 @@ class Screen(private val app: App) {
             Input.Kind.TOUCH -> null
         }
         stage.draw(f, if (game?.over == true) -1 else game?.me ?: -1, time, game?.takeIf { it.me >= 0 }, key,
-            names = game?.phase == Game.Phase.SHOW || app.place == App.Place.WATCH, earlier = game?.takeIf { it.slow }?.earlier, part = game?.part ?: 1.0, best = game?.best ?: -1)
+            names = game?.phase == Game.Phase.SHOW || app.place == App.Place.WATCH, earlier = game?.takeIf { it.slow }?.earlier, part = game?.part ?: 1.0, moment = game?.moment)
+        telling(game)
         find("mute").classList.toggle("off", app.sound.muted)
         // Browsers don't take a gamepad for somebody who wants sound.
         find("mute").classList.toggle("asleep", app.sound.asleep && app.input.kind == Input.Kind.PAD && !app.sound.muted)
@@ -159,6 +164,7 @@ class Screen(private val app: App) {
             App.Place.SIDES -> sides()
             App.Place.GAME -> {
                 call(game!!)
+                live(game)
                 if (game.me >= 0) card(game)
             }
             App.Place.END, App.Place.KEEP -> end(time)
@@ -188,6 +194,13 @@ class Screen(private val app: App) {
             li.classList.toggle("ran", game == null || game.me < 0 || i < game.me)
             li.classList.toggle("out", (f.runners.getOrNull(i)?.caughtAt ?: -1) >= 0)
         }
+    }
+
+    /** In the replay: what it has just taken its time for. */
+    private fun telling(game: Game?) {
+        val on = game?.telling == true
+        find("moment").hidden = !on
+        if (on) say("moment", game.moment!!.told() + "!")
     }
 
     /** Between two turns: what the last one changed, and who is next. */
@@ -245,8 +258,6 @@ class Screen(private val app: App) {
         }
     }
 
-    private fun names(all: List<String>) = if (all.size == 1) all[0] else all.dropLast(1).joinToString() + " and " + all.last()
-
     private fun card(game: Game) {
         val r = Runner.entries[game.me]
         changed("card", game.me to game.warmUp) {
@@ -281,15 +292,11 @@ class Screen(private val app: App) {
         say("loop", if (app.broken) "That code is damaged. Scan it again." else (if (app.shown == 1) "1 runner, " else "${app.shown} runners, ") + if (lit == 1) "1 lantern" else "$lit lanterns")
         say("rooftop", rooftop(app.map))
         find("rooftops").hidden = app.booth.map != null
-        say("event", app.booth.event.ifEmpty { "Best crews" })
+        say("event", heading())
         val best = app.board.best(app.map).take(BOARD_ROWS)
         changed("board", best.map { it.code }) {
             find("board").innerHTML = if (best.isEmpty()) "<li>No runs here yet.</li>" else ""
-            for (e in best) add(find("board"), "li").also { li ->
-                add(li, "b").textContent = e.crew
-                add(li, "span").textContent = "${e.lights} of $LIGHTS"
-                add(li, "small").textContent = if (e.lights == LIGHTS) "${seconds(e.left)}\u00a0s left" else ""
-            }
+            for (e in best) row(find("board"), e.crew, e.lights, e.left)
         }
         tally(1)
         find("board-box").hidden = app.board.size == 0 && !app.booth.versus
@@ -298,6 +305,32 @@ class Screen(private val app: App) {
         if (last != null) changed("last", last.code) {
             say("last-crew", last.crew)
             find("last").classList.toggle("dense", code(last, find("last-code") as HTMLCanvasElement) > DENSE)
+        }
+    }
+
+    private fun heading() = app.booth.event.ifEmpty { "Best crews" }
+
+    private fun row(on: HTMLElement, crew: String, lights: Int, left: Int) = add(on, "li").also { li ->
+        add(li, "b").textContent = crew
+        add(li, "span").textContent = "$lights of $LIGHTS"
+        add(li, "small").textContent = if (lights == LIGHTS) "${seconds(left)}\u00a0s left" else ""
+    }
+
+    /** On a screen that stands upright there is room below the rooftop: the board, and where this crew is on it so far. */
+    private fun live(game: Game) {
+        say("live-event", heading())
+        tally(3)
+        // What the runners before are going to light counts already, but not while everybody watches.
+        val sure = game.before.takeIf { game.phase != Game.Phase.SHOW }
+        val lit = if (game.warmUp) -1 else game.frame.takenAt.indices.count { game.frame.takenAt[it] >= 0 || (sure?.takenAt?.get(it) ?: -1) >= 0 }
+        // Their run is on the board from the replay on, and here once is enough.
+        val best = app.board.best(app.map).filter { it !== app.result || game.phase != Game.Phase.SHOW }.take(LIVE_ROWS)
+        changed("live", best.map { it.code } to lit) {
+            find("live-board").innerHTML = ""
+            val place = best.count { it.lights > lit }
+            val rows = best.map { Triple(it.crew, it.lights, it.left) }.toMutableList()
+            if (lit >= 0) rows.add(place, Triple(app.crewName, lit, 0))
+            for ((i, r) in rows.withIndex()) row(find("live-board"), r.first, r.second, r.third).classList.toggle("us", lit >= 0 && i == place)
         }
     }
 
@@ -339,7 +372,7 @@ class Screen(private val app: App) {
         tally(2)
         // What a press takes, as soon as it does.
         val key = mapOf(Input.Kind.KEYS to "Space", Input.Kind.PAD to "Press")[app.input.kind].takeIf { app.patience >= 1 && app.place == App.Place.END }
-        for (id in listOf("next", "again", "perfect", "rename")) find(id).dataset["key"] = key.takeIf { id == chosen }.orEmpty()
+        for (id in listOf("next", "again", "others", "perfect", "rename")) find(id).dataset["key"] = key.takeIf { id == chosen }.orEmpty()
         changed("end", e.code) {
             say("score", "${e.lights} of $LIGHTS")
             say("verdict", when (e.lights) {
@@ -362,7 +395,7 @@ class Screen(private val app: App) {
                     else -> "${goal.crew} still lead with ${goal.lights}" + if (goal.lights == e.lights) ", only faster." else "."
                 },
                 // Whoever came with a run that is still better knows that this one isn't the best.
-                if (rank == 1) "Best run on ${MAPS[e.replay.map].name} today.".takeIf { goal == null || !goal.beats(e) } else "Number $rank on ${MAPS[e.replay.map].name} today.",
+                if (rank == 0) null else if (rank == 1) "Best run on ${MAPS[e.replay.map].name} today.".takeIf { goal == null || !goal.beats(e) } else "Number $rank on ${MAPS[e.replay.map].name} today.",
                 if (e.lights == LIGHTS) "${seconds(e.left)}\u00a0s left on the clock." else null,
                 if (caught.isEmpty() || goal != null) null else "Caught: ${names(caught)}.",
             ).joinToString(" "))
@@ -623,7 +656,7 @@ private class Staff(private val app: App, private val find: (String) -> HTMLElem
         app.booth.event = event.value
         app.booth.sides = sides.map { it.value }
         find("staff").hidden = true
-        app.home(fresh = true)
+        app.home(alone = true)
     }
 
     private var away = 0

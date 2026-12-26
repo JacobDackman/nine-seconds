@@ -13,7 +13,7 @@ class Poster(private val run: Entry, private val cause: String?, private val sta
     private val reel = Reel(map, run.replay.tracks)
     private val best = reel.bestMoment()
     private val trails = reel.trails()
-    private val said = boast(run)
+    private val said = Moment.of(map, run.replay.tracks).boast()?.told() ?: "Nine lanterns, still waiting"
     private val tile = (WIDE - 70.0) / map.width
     private val left = (WIDE - map.width * tile) / 2
     val width = (WIDE * scale).toInt()
@@ -98,24 +98,6 @@ class Poster(private val run: Entry, private val cause: String?, private val sta
 
         /** Where the rooftop begins. */
         const val TOP = 374.0
-    }
-}
-
-/** The best thing to say about a run: whom somebody saved, or who lit the last lantern. */
-private fun boast(run: Entry): String {
-    val map = MAPS[run.replay.map]
-    val after = Runner.entries.map { World.play(map, run.replay.tracks.take(it.ordinal + 1)) }
-    for (who in Runner.entries.drop(1).reversed()) {
-        val saved = after[who.ordinal - 1].bodies.filter { it.caught && !after.last().bodies[it.who].caught && !after[who.ordinal].bodies[it.who].caught }
-        if (saved.isNotEmpty()) return "${who.label} saved ${saved.joinToString(" and ") { Runner.entries[it.who].label }} from the owl"
-    }
-    val end = after.last()
-    val last = Runner.entries.getOrNull(end.takenBy[end.takenAt.indexOf(end.lastLight)])?.label
-    val caught = end.bodies.filter { it.caught }.map { Runner.entries[it.who].label }
-    return when {
-        run.lights == LIGHTS -> "$last lit the ninth with ${seconds(run.left)} s left"
-        caught.isNotEmpty() -> "The owl got ${caught.joinToString(" and ")}"
-        else -> "Five runs, one after another, all in the same nine seconds"
     }
 }
 

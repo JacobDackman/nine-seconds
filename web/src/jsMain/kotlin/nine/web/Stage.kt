@@ -22,6 +22,12 @@ private const val SOON_TICKS = 170
 /** Ticks that a runner's name stays over a lantern in the replay. */
 private const val NAME_TICKS = 48
 
+/** Ticks that it says so over somebody saved. */
+private const val SAVED_TICKS = 60
+
+/** A lantern this many times too far away shows how close is close enough. */
+private const val ALMOST = 2.4
+
 /** Ticks that a runner is told whose lantern they pass. */
 private const val LEFT_TICKS = 40
 
@@ -36,6 +42,9 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
     private var left = 0.0
     private var top = 0.0
 
+    /** Where the clock and the score above the roofs end, in tiles from the first row. Words must stay below that. */
+    private var brim = 0.0
+
     /** Fits the map in its room. */
     private fun fit(m: GameMap) {
         sharp = min(window.devicePixelRatio, 2.0)
@@ -45,6 +54,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         val t = min(r.width / (m.width + 0.2), r.height / (m.height + 0.9)) * sharp
         val x = (r.left + r.width / 2) * sharp - m.width * t / 2
         val y = (r.top + r.height / 2) * sharp - (m.height - 0.7) * t / 2
+        brim = (r.top * sharp - y) / t
         if (m === map && t == size && x == left && y == top && w == canvas.width && h == canvas.height) return
         canvas.width = w
         canvas.height = h
@@ -69,27 +79,30 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
      * [game] knows what the turns before came to: before a turn starts, their paths show, arrows point at the
      * lanterns that are still wanted, and the others carry a tick that stays until they are lit.
      * [key] names the button, to be shown where it would do something. With [names] each lantern calls out who lit it.
-     * In slow motion runners are only [part] of the way from the frame [earlier], and the view leans in on lantern [best].
+     * In slow motion runners are only [part] of the way from the frame [earlier], and the view leans in on the [moment] it is for.
      */
-    fun draw(f: Frame, me: Int, time: Double, game: Game?, key: String?, names: Boolean = false, earlier: Frame? = null, part: Double = 1.0, best: Int = -1) {
+    fun draw(f: Frame, me: Int, time: Double, game: Game?, key: String?, names: Boolean = false, earlier: Frame? = null, part: Double = 1.0, moment: Moment? = null) {
         val ready = game?.phase == Game.Phase.READY
         val b = f.runners.getOrNull(me)
         can = b != null && b.caughtAt < 0 && b.usesLeft > 0 && f.aim.isNotEmpty() && (!f.asleep || b.who < Runner.MIST.ordinal)
         works = can && worth(f, b!!, game)
         fit(f.map)
-        lens(f, best.takeIf { earlier != null })
+        lens(moment.takeIf { earlier != null })
         pen.drawImage(sky, 0.0, 0.0, canvas.width.toDouble(), canvas.height.toDouble())
         pen.drawImage(still, 0.0, 0.0)
         pen.at(left, top, size) {
             lineCap = CanvasLineCap.ROUND
             lineJoin = CanvasLineJoin.ROUND
             if (ready) for ((who, trail) in game.trails.withIndex()) trail(who, trail)
-            ground(f, me, time)
+            ground(f, me, time, game?.before)
             standing(f, time, earlier, part)
             fogs(f, time)
             if (b != null) hidden(f, b)
             sparks(f)
-            if (names) names(f)
+            if (names) {
+                names(f, brim)
+                moment?.let { saved(f, it) }
+            }
             if (ready) {
                 wanted(f, me, time, game.before)
                 for (c in game.catches) at(c.x.tiles, c.y.tiles - 0.5) { seen() }
@@ -108,29 +121,30 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
     private var near = 1.0
     private var sharp = 1.0
 
-    private var target = 0
+    private var target: Moment? = null
 
-    /** Leans in on lantern [on], or out again. */
-    private fun lens(f: Frame, on: Int?) {
+    /** Leans in on [on], or out again. */
+    private fun lens(on: Moment?) {
         if (on != null) target = on
         near += ((if (on != null && !calm) 1.5 else 1.0) - near) * 0.07
         if (near < 1.002) {
             if (canvas.style.transform != "") canvas.style.transform = ""
             return
         }
-        val l = f.map.lights[target]
-        canvas.style.transformOrigin = "${100 * (left + l.x.tiles * size) / canvas.width}% ${100 * (top + l.y.tiles * size) / canvas.height}%"
+        val m = target ?: return
+        canvas.style.transformOrigin = "${100 * (left + m.x.tiles * size) / canvas.width}% ${100 * (top + m.y.tiles * size) / canvas.height}%"
         canvas.style.transform = "scale($near)"
     }
 
     /** In the replay: the name of whoever lit a lantern jumps out of it. */
-    private fun Pen.names(f: Frame) {
+    private fun Pen.names(f: Frame, brim: Double) {
         for ((i, l) in f.map.lights.withIndex()) {
             val age = f.tick - f.takenAt[i]
             if (f.takenAt[i] < 0 || age > NAME_TICKS) continue
             val grown = min(1.0, age / 6.0)
-            // Over a lantern on the first row there is no room.
-            val y = if (l.row == 0) l.y.tiles + 0.95 else l.y.tiles - 1.15 - 0.35 * grown - i % 2 * 0.6
+            // Over a lantern on the first rows there may be no room.
+            val high = l.y.tiles - 1.15 - 0.35 * grown - i % 2 * 0.6
+            val y = if (l.row == 0 || l.y.tiles - 2.95 < brim) l.y.tiles + 0.95 + i % 2 * 0.6 * grown else high
             at(l.x.tiles.coerceIn(1.2, f.map.width - 1.2), y, 0.4 + 0.6 * grown) {
                 globalAlpha = min(1.0, (NAME_TICKS - age) / 12.0)
                 rotate(if (i % 2 == 0) -0.06 else 0.06)
@@ -172,7 +186,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         standing(f, if (live) time else 0.0)
         if (live) {
             fogs(f, time)
-            names(f)
+            names(f, 0.0)
         }
     }
 
@@ -184,14 +198,25 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         fillRect(x - r, y - r, 2 * r, 2 * r)
     }
 
+    /** In the replay: whoever would have been caught by now, without the one who came later. */
+    private fun Pen.saved(f: Frame, m: Moment) {
+        val age = f.tick - m.tick
+        if (m.kind == Moment.Kind.RESCUE && age in 0..SAVED_TICKS) for (who in m.helped.take(1)) f.runners[who].let { over(it.x.tiles, it.y.tiles, "Saved!", big = true) }
+    }
+
+    /** Words over somebody's head, or at their feet where the clock would cover them. */
+    private fun Pen.over(x: Double, y: Double, text: String, color: String = "#1f9d57", ink: String = "#fff", big: Boolean = false, up: Double = 0.0) {
+        val high = y - 1.7 - up
+        pill(x, if (high - 0.35 * readable < brim) y + 0.95 else high, text, color, ink, big)
+    }
+
     /** Over the runner being played: the matches they still have, or why the button did nothing. */
     private fun Pen.overhead(f: Frame, me: Int, time: Double, key: String?) {
         val b = f.runners.getOrNull(me) ?: return
         if (b.leap > 0) return
         if (b.nopeAt >= 0 && f.tick - b.nopeAt < 50) {
-            // Up on the first rows the clock would cover it.
-            pill(b.x.tiles, b.y.tiles + if (b.y < 2 * TILE) 0.95 else -1.75, if (b.usesLeft == 0) "All used up" else nope(f, b), PAPER, INK)
-        } else if (key != null && works && b.usesLeft == Runner.entries[me].uses) keycap(key, b.x.tiles, b.y.tiles - 1.75, time)
+            over(b.x.tiles, b.y.tiles, if (b.usesLeft == 0) "All used up" else nope(f, b), PAPER, INK)
+        } else if (key != null && works && b.usesLeft == Runner.entries[me].uses) keycap(key, b.x.tiles, b.y.tiles + if (b.y.tiles - 2.3 < brim) 1.05 else -1.75, time)
         else if (b.caughtAt < 0 && b.seen == 0) for (k in 0 until b.matches) at(b.x.tiles + (k - (b.matches - 1) / 2.0) * 0.44, b.y.tiles - 1.2, 1.25) { match() }
     }
 
@@ -226,7 +251,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
     private fun Pen.changes(f: Frame, before: Frame, me: Int) {
         for (b in f.runners) {
             val age = f.safe(b, before) - SAVED_AFTER
-            if (age in 0..60) pill(b.x.tiles, b.y.tiles - 1.7 - age * 0.008, "Saved!", "#1f9d57", "#fff", big = true)
+            if (age in 0..SAVED_TICKS) over(b.x.tiles, b.y.tiles, "Saved!", big = true, up = age * 0.008)
         }
         val b = f.runners[me]
         if (b.leftAt >= 0 && f.tick - b.leftAt < LEFT_TICKS && f.takenAt[b.left] < 0) {
@@ -565,7 +590,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         return house
     }
 
-    private fun Pen.ground(f: Frame, me: Int, time: Double) {
+    private fun Pen.ground(f: Frame, me: Int, time: Double, before: Frame? = null) {
         bridges(f)
         for (r in 0 until f.map.height) for (c in 0 until f.map.width) {
             val plate = f.map.plateAt(c, r)
@@ -603,11 +628,32 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             restore()
         }
         for ((i, l) in f.map.lights.withIndex()) if (f.takenAt[i] >= 0) glow(l.x.tiles, l.y.tiles, 1.3)
-        if (me >= 0) aim(f, me, time)
+        if (me >= 0) {
+            reach(f, me, before)
+            aim(f, me, time)
+        }
         f.runners.getOrNull(me)?.let { b ->
             val pulse = 0.04 * sin(time * 6)
             line("#fff", 0.16) { oval(b.x.tiles, b.y.tiles, 0.54 + pulse, 0.34 + pulse) }
             line(TINTS[me], 0.09) { oval(b.x.tiles, b.y.tiles, 0.54 + pulse, 0.34 + pulse) }
+        }
+    }
+
+    /** Around dark lanterns nearby: from where a runner lights them. */
+    private fun Pen.reach(f: Frame, me: Int, before: Frame?) {
+        val b = f.runners.getOrNull(me) ?: return
+        if (b.caughtAt >= 0 || b.matches == 0) return
+        val r = REACH.tiles
+        for ((i, l) in f.map.lights.withIndex()) {
+            if (f.takenAt[i] >= 0 || (before != null && before.takenAt[i] >= 0)) continue
+            val far = hypot((b.x - l.x).tiles, (b.y - l.y + LANTERN_HEIGHT / 2).tiles) / r
+            if (far > ALMOST) continue
+            globalAlpha = ((ALMOST - far) / (ALMOST - 1)).coerceIn(0.0, 1.0) * 0.9
+            // Whoever is caught or has no match gets no ring, so one always means: come this close.
+            setLineDash(arrayOf(0.02, 0.24))
+            for ((color, width) in listOf(INK to 0.17, GLOW to 0.1)) line(color, width) { oval(l.x.tiles, l.y.tiles - LANTERN_HEIGHT.tiles / 2, r, r + LANTERN_HEIGHT.tiles / 2) }
+            setLineDash(arrayOf())
+            globalAlpha = 1.0
         }
     }
 

@@ -78,15 +78,13 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
     /** Somebody has seen enough of the rewind. */
     private var hasty = false
 
-    /** The tick that lights the ninth lantern in the replay, or -1 if none does. */
-    private var peak = -1
-
-    /** The lantern lit at that tick. */
-    var best = -1
+    /** What the replay takes its time for: the ninth lantern, or else the best thing the crew did together. */
+    var moment: Moment? = null
         private set
+    val slow get() = phase == Phase.SHOW && moment?.let { frame.tick in it.tick - SLOW_BEFORE..it.tick + SLOW_AFTER } == true
 
-    /** The replay takes its time around the ninth lantern. */
-    val slow get() = phase == Phase.SHOW && peak >= 0 && frame.tick in peak - SLOW_BEFORE..peak + SLOW_AFTER
+    /** That has just happened, so it may be told. */
+    val telling get() = phase == Phase.SHOW && moment?.let { frame.tick >= it.tick } == true
     private var step = 0
 
     /** While time is slow, runners are on their way from the frame before: this far, from 0 to 1. */
@@ -197,12 +195,7 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
             enter(Phase.READY)
         } else if (warmUp) enter(Phase.END) else {
             me = -1
-            before!!.takenAt.let {
-                if (it.all { t -> t >= 0 }) {
-                    peak = it.max()
-                    best = it.indexOf(peak)
-                }
-            }
+            moment = Moment.of(reel.map, reel.tracks).climax()
             reel = Reel(reel.map, reel.tracks)
             enter(Phase.SHOW)
         }
@@ -251,7 +244,7 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
         const val ANEW_TICKS = 2 * TICKS_PER_SECOND
         const val HOLD_TICKS = 3 * TICKS_PER_SECOND / 4
 
-        /** How many times slower the replay gets, and for which ticks around the ninth lantern. */
+        /** How many times slower the replay gets, and for which ticks around its moment. */
         const val SLOW = 4
         const val SLOW_BEFORE = 34
         const val SLOW_AFTER = 8

@@ -15,7 +15,10 @@ Made for *Sky's the Limit 2026* by Cloud9 and JetBrains, category Event Mini Gam
 
 ## Why a booth would want it
 
-- **A crew takes two to three minutes.** One person can play all five runners, or five friends take one each.
+- **A minute and a half of play, plus the planning.** That is what the warm-up, five turns and the replay take. The clock
+  waits while a crew talks. One person can play all five runners, or five friends take one each.
+- **The next crew starts fresh.** *New crew* on the score, or leaving for the title, brings another name, the warm-up and
+  the first rooftop.
 - **It teaches by playing.** A warm-up of two short turns shows the rewind and the button on a tiny roof. Every new crew
   then begins on the gentlest rooftop.
 - **The title plays by itself.** Whoever walks past sees a run being built up from one runner to five.
