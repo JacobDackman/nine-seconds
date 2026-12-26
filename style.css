@@ -78,6 +78,11 @@ ol { list-style: none; padding: 0; display: flex; }
 #stick { position: fixed; width: 112px; height: 112px; margin: -56px; border-radius: 50%; border: 3px solid var(--ink); background: rgb(255 255 255 / .35); pointer-events: none; }
 #stick i { position: absolute; inset: 28px; border-radius: 50%; background: var(--me); border: 3px solid var(--ink); }
 
+/* What the replay took its time for, where the runner's card was. */
+#moment { position: fixed; left: 50%; bottom: calc(var(--u) * 1.2); translate: -50% 0; min-height: 0; padding: calc(var(--u) * 1) calc(var(--u) * 2.6); white-space: nowrap; font: 400 calc(var(--u) * 3)/1 "Lilita One"; animation: rise .3s; }
+@keyframes rise { from { transform: scale(.7); opacity: 0; } }
+#live { display: none; }
+
 section { position: fixed; inset: 0; display: none; }
 .sheet, #watch p { background: var(--paper); border: var(--line) solid var(--ink); border-radius: calc(var(--u) * 1.6); }
 button { font: 400 calc(var(--u) * 3.6)/1 "Lilita One", sans-serif; color: var(--ink); background: var(--glow); border: calc(var(--u) * .35) solid var(--ink); border-radius: calc(var(--u) * 1.6); box-shadow: 0 calc(var(--u) * .7) 0 var(--ink); padding: calc(var(--u) * 1.3) calc(var(--u) * 4.4); cursor: pointer; }
@@ -102,10 +107,10 @@ h1 span:last-child { color: var(--paper); }
 #aside .sheet { min-height: 0; width: 100%; padding: calc(var(--u) * 1.8); }
 #board-box { align-items: stretch; }
 #board-box h2 { font-size: calc(var(--u) * 2.8); }
-#board { flex-direction: column; font-size: calc(var(--u) * 1.8); }
-#board li { display: grid; grid-template-columns: 1fr auto 7.5ch; gap: calc(var(--u) * 1.1); align-items: baseline; padding: calc(var(--u) * .6) 0; border-top: calc(var(--u) * .15) solid rgb(27 33 64 / .18); }
-#board span { font: 400 calc(var(--u) * 2)/1 "Lilita One"; }
-#board small { font-size: .8em; text-align: right; opacity: .75; }
+.runs { flex-direction: column; font-size: calc(var(--u) * 1.8); }
+.runs li { display: grid; grid-template-columns: 1fr auto 7.5ch; gap: calc(var(--u) * 1.1); align-items: baseline; padding: calc(var(--u) * .6) 0; border-top: calc(var(--u) * .15) solid rgb(27 33 64 / .18); }
+.runs span { font: 400 calc(var(--u) * 2)/1 "Lilita One"; }
+.runs small { font-size: .8em; text-align: right; opacity: .75; }
 #aside #last { flex-direction: row; padding: calc(var(--u) * 1); text-align: left; }
 #last-code { width: calc(var(--u) * 13); height: calc(var(--u) * 13); image-rendering: pixelated; }
 .tally { --share: 50%; display: flex; justify-content: space-between; gap: calc(var(--u) * 1); width: 100%; padding: calc(var(--u) * .7) calc(var(--u) * 1); border: var(--line) solid var(--ink); border-radius: calc(var(--u) * .9); background: linear-gradient(90deg, #8ccaf5 var(--share), #ffb877 var(--share)); font: 400 calc(var(--u) * 1.9)/1 "Lilita One"; }
@@ -237,6 +242,11 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   #code, #scan, #aside #last { display: none; }
   #score { font-size: calc(var(--u) * 8); }
   #end > .sheet:first-child { gap: calc(var(--u) * 1); padding-block: calc(var(--u) * 1.4); }
+  @media (min-aspect-ratio: 1/1) {
+    #end > .sheet:first-child { width: calc(var(--u) * 50); }
+    #aside { width: max(calc(var(--u) * 33), 290px); }
+  }
+  #more #next.plain { font-size: max(15px, calc(var(--u) * 1.6)); }
 }
 
 /* A phone held upright: the roofs on top, room for two thumbs below. */
@@ -251,6 +261,7 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   #card { position: relative; }
   #hint { position: absolute; top: calc(100% + 4vw); left: 50%; translate: -50% 0; font-size: 4vw; }
   #act { right: 22vw; bottom: 13vh; width: 26vw; height: 26vw; }
+  #moment { bottom: 21vh; width: max-content; max-width: 90vw; white-space: normal; text-align: center; text-wrap: balance; font-size: 6vw; }
   #redo, [data-phase=ready] #redo { bottom: 3vh; left: 41vw; width: max-content; max-width: 66vw; white-space: normal; justify-content: center; padding: 2vw 4vw; font-size: 4vw; }
   [data-phase=show]#game { grid-template-rows: auto 1fr 0; }
   #watch { flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 14vh; gap: 6vw; }
@@ -296,6 +307,8 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
 
 /* A screen that stands upright at a booth: nobody scrolls there, so everything fits, the code too. */
 @media (max-aspect-ratio: 1/1) and (min-width: 600px) {
+  #start { flex-direction: row; }
+  #start p { font-size: 3vw; }
   #redo, [data-phase=ready] #redo { left: 45vw; max-width: 78vw; font-size: 2.8vw; }
   #act { right: 14vw; bottom: 10vh; width: 15vw; height: 15vw; }
   #end { justify-content: safe center; gap: 3vw; padding: 2vw 0; }
@@ -306,7 +319,8 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   #photo { width: 44vw; height: 55vw; }
   #take > div { width: 34vw; }
   #code { width: 34vw; height: 34vw; }
-  [data-phase=end] menu { top: 1.5vw; right: 1.5vw; }
+  [data-phase=end] menu { top: 4vw; right: 8vw; }
+  #hint { font-size: 3vw; }
   .kept #take { flex-direction: column; }
   .kept #take > div { width: 60vw; }
 }
@@ -318,4 +332,34 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
 }
 @media (max-aspect-ratio: 1/1) {
   :is([data-phase=title], [data-phase=sides], [data-phase=end]) #mute.asleep::before { top: auto; right: auto; left: 50%; bottom: 1.5vw; translate: -50% 0; font-size: 3vw; }
+}
+
+/* Upright at a booth, below the rooftop: the board, for all who watch and wait. Thumbs need that room for themselves. */
+@media (max-aspect-ratio: 13/20) and (min-width: 600px) and (not (pointer: coarse)) {
+  :is([data-phase=ready], [data-phase=play], [data-phase=rewind], [data-phase=show])#game { grid-template-rows: auto 60vw 18vw 1fr; }
+  #live { width: 88vw; min-height: 0; align-self: start; justify-self: center; align-items: stretch; margin-top: 10vw; padding: 2.4vw 4vw; gap: 1.6vw; }
+  #live h2 { font-size: 5.4vw; text-align: center; }
+  #live .tally { font-size: 3.6vw; padding: 1.6vw 2vw; }
+  #live .runs { font-size: 3.6vw; }
+  #live .runs li { padding: 1.2vw 1.6vw; grid-template-columns: 1fr auto auto; }
+  #live .runs span { font-size: 4vw; }
+  #live .us { background: var(--glow); border-radius: calc(var(--u) * .9); border-top-color: transparent; }
+  :is([data-phase=ready], [data-phase=play], [data-phase=show]) #live { display: flex; }
+  #card { zoom: 1.2; margin-top: 3vw; }
+  #moment { bottom: auto; top: calc(env(safe-area-inset-top) + 87vw); }
+  #hint { font-size: 3vw; top: calc(100% + 1.2vw); }
+  #skip { bottom: 2vw; left: 2vw; font-size: 2.6vw; }
+  menu { flex-direction: row; }
+  [data-phase=end] menu { top: .7vw; right: 6vw; }
+  [data-phase=end] menu button { width: 6.6vw; height: 6.6vw; }
+  #end { padding-top: 8vw; }
+  /* The board, and the code of the last run, both on one screen. */
+  #title, #title:has(#board-box[hidden]):has(#last[hidden]) { gap: 2vw; }
+  #aside { gap: 1.6vw; }
+  #aside .sheet { padding: 2vw 3vw; gap: 1.2vw; }
+  #aside #last { padding: 1.4vw; }
+  #last-code, .dense #last-code { width: 21vw; height: 21vw; }
+  #title:has(#last:not([hidden])):has(#tally-1:not([hidden])) #board li:nth-child(n+2) { display: none; }
+  #score { font-size: 11vw; }
+  #end > .sheet, #end > .sheet:first-child { padding-block: 1.8vw; gap: 1.5vw; }
 }
