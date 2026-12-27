@@ -47,65 +47,77 @@ Then Span, Bolt, Mist, and Jig.
 Each has one power, and with every turn, the band gets one more instrument.
 
 13
-00:00:39,050 --> 00:00:41,448
+00:00:39,150 --> 00:00:41,548
 If an owl sees you, your lanterns go out.
 
 14
-00:00:41,448 --> 00:00:43,672
+00:00:41,548 --> 00:00:43,772
 But a later runner can still save you.
 
 15
-00:00:45,849 --> 00:00:49,476
+00:00:48,549 --> 00:00:52,176
 And after the last turn, everybody watches all five at once.
 
 16
-00:00:56,616 --> 00:01:00,010
+00:00:59,750 --> 00:01:03,143
 Then comes a code. It holds the run itself, every step of it.
 
 17
-00:01:03,649 --> 00:01:06,053
+00:01:06,783 --> 00:01:09,187
 Scan it, and your own phone plays it back,
 
 18
-00:01:06,053 --> 00:01:09,601
+00:01:09,187 --> 00:01:12,735
 draws it as a picture made of light, and films a clip to post.
 
 19
-00:01:09,799 --> 00:01:12,005
+00:01:12,933 --> 00:01:15,138
 Then it dares your friends to beat it.
 
 20
-00:01:12,005 --> 00:01:13,745
+00:01:15,138 --> 00:01:16,879
 No app, no account, no server.
 
 21
-00:01:14,416 --> 00:01:19,420
-While two teams play on the main stage, their fans light lanterns for them here.
+00:01:17,349 --> 00:01:19,148
+Not every crew lights all nine.
 
 22
-00:01:19,420 --> 00:01:21,171
-All day, even without Wi-Fi.
+00:01:19,148 --> 00:01:23,441
+So the game finds the best thing they did together, and slows down for it.
 
 23
-00:01:22,116 --> 00:01:28,139
-Claude, an AI agent, wrote it in Kotlin, with IntelliJ IDEA as its second opinion.
+00:01:26,516 --> 00:01:29,694
+Then the next crew steps up, picks a side, and starts fresh.
 
 24
-00:01:28,586 --> 00:01:33,258
-A solver plays every rooftop thousands of times, to prove that it can be won.
+00:01:30,849 --> 00:01:35,853
+While two teams play on the main stage, their fans light lanterns for them here.
 
 25
-00:01:33,336 --> 00:01:35,368
-The first version passed every test.
+00:01:35,853 --> 00:01:37,605
+All day, even without Wi-Fi.
 
 26
-00:01:35,368 --> 00:01:38,190
-Then a person played it, and didn't understand it.
+00:01:38,549 --> 00:01:44,573
+Claude, an AI agent, wrote it in Kotlin, with IntelliJ IDEA as its second opinion.
 
 27
-00:01:38,486 --> 00:01:42,829
-So the explanations came out, and a warm-up went in, that you learn by playing.
+00:01:45,019 --> 00:01:49,691
+A solver plays every rooftop thousands of times, to prove that it can be won.
 
 28
-00:01:43,426 --> 00:01:46,227
+00:01:49,769 --> 00:01:51,801
+The first version passed every test.
+
+29
+00:01:51,801 --> 00:01:54,624
+Then a person played it, and didn't understand it.
+
+30
+00:01:54,919 --> 00:01:59,262
+So the explanations came out, and a warm-up went in, that you learn by playing.
+
+31
+00:01:59,859 --> 00:02:02,661
 Nine seconds. Five of you. Can your crew beat it?
