@@ -81,6 +81,7 @@ ol { list-style: none; padding: 0; display: flex; }
 /* What the replay took its time for, where the runner's card was. */
 #moment { position: fixed; left: 50%; bottom: calc(var(--u) * 1.2); translate: -50% 0; min-height: 0; padding: calc(var(--u) * 1) calc(var(--u) * 2.6); white-space: nowrap; font: 400 calc(var(--u) * 3)/1 "Lilita One"; animation: rise .3s; }
 @keyframes rise { from { transform: scale(.7); opacity: 0; } }
+#leaving { position: fixed; left: 50%; top: 40%; translate: -50% -50%; min-height: 0; padding: calc(var(--u) * 2) calc(var(--u) * 4); white-space: nowrap; font: 400 calc(var(--u) * 5)/1 "Lilita One"; z-index: 2; }
 #live { display: none; }
 
 section { position: fixed; inset: 0; display: none; }
@@ -90,6 +91,9 @@ button:active { transform: translateY(calc(var(--u) * .4)); box-shadow: 0 calc(v
 button:focus-visible { outline: calc(var(--u) * .5) solid var(--paper); outline-offset: calc(var(--u) * .3); }
 button.plain { font: 800 calc(var(--u) * 1.6)/1 Figtree, sans-serif; background: #fff; box-shadow: none; border-width: calc(var(--u) * .22); border-radius: calc(var(--u) * .9); padding: calc(var(--u) * .7) calc(var(--u) * 1.2); }
 button.plain:active { transform: none; background: var(--glow); }
+
+button.link { font: 700 calc(var(--u) * 1.6)/1 Figtree, sans-serif; background: none; border: 0; box-shadow: none; padding: calc(var(--u) * .7) calc(var(--u) * .8); text-decoration: underline; text-underline-offset: .2em; border-radius: calc(var(--u) * .9); }
+button.link:active { transform: none; box-shadow: none; }
 
 /* The title leaves the rooftop in sight: a run builds up there, turn by turn. */
 [data-phase=title]#game { grid-template-rows: calc(var(--u) * 14) 1fr calc(var(--u) * 10); }
@@ -113,8 +117,7 @@ h1 span:last-child { color: var(--paper); }
 .runs small { font-size: .8em; text-align: right; opacity: .75; }
 #aside #last { flex-direction: row; padding: calc(var(--u) * 1); text-align: left; }
 #last-code { width: calc(var(--u) * 13); height: calc(var(--u) * 13); image-rendering: pixelated; }
-.tally { --share: 50%; display: flex; justify-content: space-between; gap: calc(var(--u) * 1); width: 100%; padding: calc(var(--u) * .7) calc(var(--u) * 1); border: var(--line) solid var(--ink); border-radius: calc(var(--u) * .9); background: linear-gradient(90deg, #8ccaf5 var(--share), #ffb877 var(--share)); font: 400 calc(var(--u) * 1.9)/1 "Lilita One"; }
-.tally.long { font-size: calc(var(--u) * 1.35); }
+.tally { --share: 50%; display: flex; justify-content: space-between; gap: calc(var(--u) * 1); width: 100%; padding: calc(var(--u) * .7) calc(var(--u) * 1); border: var(--line) solid var(--ink); border-radius: calc(var(--u) * .9); background: linear-gradient(90deg, #8ccaf5 var(--share), #ffb877 var(--share)); font: 400 calc(var(--u) * 1.9 * var(--fit, 1))/1 "Lilita One"; }
 .tally b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #sides { flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 3); background: rgb(140 210 245 / .6); }
 #sides h2 { font-size: calc(var(--u) * 6); text-align: center; }
@@ -143,9 +146,10 @@ nav button { font-size: calc(var(--u) * 2.8); padding: calc(var(--u) * .4) calc(
 .sheet { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 1.5); padding: calc(var(--u) * 2.6) calc(var(--u) * 3); min-height: calc(var(--u) * 41); box-shadow: 0 calc(var(--u) * .7) 0 var(--ink); }
 #score { font-size: calc(var(--u) * 9.6); color: var(--glow); -webkit-text-stroke: calc(var(--u) * 1.4) var(--ink); paint-order: stroke fill; }
 #verdict { font-size: calc(var(--u) * 3.6); }
-.crew { font-size: calc(var(--u) * 2.4); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: calc(var(--u) * 1.2); }
+.crew { font-size: calc(var(--u) * 2.4); line-height: 1.15; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: calc(var(--u) * .2) calc(var(--u) * 1); }
 #detail { max-width: 30ch; font-size: calc(var(--u) * 1.8); }
-#end > .sheet:first-child { width: calc(var(--u) * 31); padding: calc(var(--u) * 1.8) calc(var(--u) * 1.6); gap: calc(var(--u) * 1.2); }
+#end > .sheet:first-child { width: calc(var(--u) * 31); padding: calc(var(--u) * 1.4) calc(var(--u) * 1.6); gap: calc(var(--u) * 1.1); }
+#end > .sheet:has(#tally-2:not([hidden])) #score { font-size: calc(var(--u) * 7.6); }
 /* The key that does the same, once it does. */
 #end [data-key] { position: relative; }
 #end [data-key]:not([data-key=""]) { outline: calc(var(--u) * .35) solid var(--ink); outline-offset: calc(var(--u) * .25); }
@@ -221,7 +225,7 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
 @media (pointer: coarse) {
   :root { --corner: 56px; }
   menu button { width: max(44px, calc(var(--u) * 4)); height: max(44px, calc(var(--u) * 4)); }
-  button.plain, nav button { min-height: 44px; min-width: 44px; font-size: max(15px, calc(var(--u) * 1.6)); }
+  button.plain, button.link, nav button { min-height: 44px; min-width: 44px; font-size: max(15px, calc(var(--u) * 1.6)); }
   #act { position: fixed; right: 16px; bottom: calc(110px + var(--u) * 3); width: 92px; height: 92px; border-radius: 50%; border: 4px solid var(--ink); background: var(--me); color: #fff; opacity: .4; pointer-events: none; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: 400 20px/1 "Lilita One"; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
   #act b { font-weight: 400; }
   #act.can { opacity: 1; }
@@ -249,6 +253,15 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   #more #next.plain { font-size: max(15px, calc(var(--u) * 1.6)); }
 }
 
+/* Smaller phones held sideways have hardly the height for the score. */
+@media (pointer: coarse) and (min-aspect-ratio: 1/1) and (max-height: 400px) {
+  #end { padding-right: 56px; }
+  #end > .sheet:first-child { padding-block: 4px; gap: 5px; }
+  #end :is(button.plain, button.link) { min-height: 36px; padding-block: 0; }
+  #end > .sheet:first-child #again { padding-block: 8px; }
+  #end #next.big { padding-block: 8px; }
+}
+
 /* A phone held upright: the roofs on top, room for two thumbs below. */
 @media (max-aspect-ratio: 1/1) {
   .warm #card { transform: none; }
@@ -261,7 +274,7 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   #card { position: relative; }
   #hint { position: absolute; top: calc(100% + 4vw); left: 50%; translate: -50% 0; font-size: 4vw; }
   #act { right: 22vw; bottom: 13vh; width: 26vw; height: 26vw; }
-  #moment { bottom: 21vh; width: max-content; max-width: 90vw; white-space: normal; text-align: center; text-wrap: balance; font-size: 6vw; }
+  #moment { bottom: auto; top: calc(env(safe-area-inset-top) + 25vw); width: max-content; max-width: 90vw; white-space: normal; text-align: center; text-wrap: balance; font-size: 6vw; }
   #redo, [data-phase=ready] #redo { bottom: 3vh; left: 41vw; width: max-content; max-width: 66vw; white-space: normal; justify-content: center; padding: 2vw 4vw; font-size: 4vw; }
   [data-phase=show]#game { grid-template-rows: auto 1fr 0; }
   #watch { flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 14vh; gap: 6vw; }
@@ -305,6 +318,11 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   #sides div { flex-direction: column; }
 }
 
+/* A short phone: the button goes down beside the others, away from the words. */
+@media (max-aspect-ratio: 1/1) and (min-aspect-ratio: 3/5) and (max-width: 599px) {
+  #act { bottom: 3vh; }
+}
+
 /* A screen that stands upright at a booth: nobody scrolls there, so everything fits, the code too. */
 @media (max-aspect-ratio: 1/1) and (min-width: 600px) {
   #start { flex-direction: row; }
@@ -339,7 +357,7 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   :is([data-phase=ready], [data-phase=play], [data-phase=rewind], [data-phase=show])#game { grid-template-rows: auto 60vw 18vw 1fr; }
   #live { width: 88vw; min-height: 0; align-self: start; justify-self: center; align-items: stretch; margin-top: 10vw; padding: 2.4vw 4vw; gap: 1.6vw; }
   #live h2 { font-size: 5.4vw; text-align: center; }
-  #live .tally { font-size: 3.6vw; padding: 1.6vw 2vw; }
+  #live .tally { font-size: calc(3.6vw * var(--fit, 1)); padding: 1.6vw 2vw; }
   #live .runs { font-size: 3.6vw; }
   #live .runs li { padding: 1.2vw 1.6vw; grid-template-columns: 1fr auto auto; }
   #live .runs span { font-size: 4vw; }
