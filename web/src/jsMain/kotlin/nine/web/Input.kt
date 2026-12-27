@@ -35,6 +35,10 @@ class Input {
         private set
     private var small = false
 
+    /** Ticks since anybody touched anything: a key, a stick, a button, the screen or the mouse. */
+    var quiet = 0
+        private set
+
     private val keys = mutableSetOf<String>()
     private var tapped = false
     private var stick: Stick? = null
@@ -47,6 +51,7 @@ class Input {
     }
 
     init {
+        for (e in listOf("keydown", "pointerdown", "pointermove", "wheel")) window.addEventListener(e, { quiet = 0 })
         window.addEventListener("keydown", { e ->
             e as KeyboardEvent
             // Typing in the staff panel is not playing.
@@ -153,6 +158,7 @@ class Input {
         // A tap shorter than a tick still counts.
         if (tapped) button = !twice
         pressed = button && !before
+        quiet = if (way > 0 || button || start || back) 0 else quiet + 1
         tapped = twice
     }
 

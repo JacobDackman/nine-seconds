@@ -16,7 +16,8 @@ Made for *Sky's the Limit 2026* by Cloud9 and JetBrains, category Event Mini Gam
 ## Why a booth would want it
 
 - **A minute and a half of play, plus the planning.** That is what the warm-up, five turns and the replay take. The clock
-  waits while a crew talks. One person can play all five runners, or five friends take one each.
+  waits while a crew talks; after a minute and a half without a touch the page asks whether they are still there, and
+  then goes back to the title. One person can play all five runners, or five friends take one each.
 - **The next crew starts fresh.** *New crew* on the score, or leaving for the title, brings another name, the warm-up and
   the first rooftop.
 - **It teaches by playing.** A warm-up of two short turns shows the rewind and the button on a tiny roof. Every new crew
@@ -27,8 +28,8 @@ Made for *Sky's the Limit 2026* by Cloud9 and JetBrains, category Event Mini Gam
   dares your friends to beat it. There is no server and no account, and nothing about the player is collected.
 - **It doesn't need the Wi-Fi.** After the first visit the page starts from its own copy, whether the network is slow,
   silent or gone. (The visitor's phone needs a connection to open the link.)
-- **Fans can pick a side.** Name the two teams on the main stage, and every lantern lit at the booth counts for one of
-  them. The board shows who is ahead, every run stays with the team it was played for when the next match begins, and
+- **Fans can pick a side.** Name the two teams on the main stage, and every crew plays for one of them. The best run
+  of each crew on each rooftop counts, so many fans beat one who never stops. The board shows who is ahead, every run stays with the team it was played for when the next match begins, and
   the picture says whom a crew played for: *Spicy Marmots for Comets*. Without teams it can carry the name of the
   event.
 - **Visitors need nothing but a gamepad.** Stick and any button to play, Start to skip or go on, Back to leave. The staff

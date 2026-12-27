@@ -36,6 +36,8 @@ class Booth {
         set(value) {
             Store[LOCK] = value.trim().ifEmpty { null }
         }
+    /** Somebody has set this page up for others to play on. */
+    val staffed get() = map != null || daily || lock.isNotEmpty() || event.isNotEmpty() || versus
     val versus get() = sides.all { it.isNotEmpty() }
 
     /** What a run here was for: the team it was played for, or else the event. */

@@ -49,6 +49,7 @@
     <button id="go" class="plain" type="button" hidden>Watch</button>
   </div>
   <p id="moment" class="sheet" hidden></p>
+  <p id="leaving" class="sheet" aria-live="polite" hidden></p>
   <button id="redo" class="plain" type="button" hidden><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4v4.5h4.5"/></svg><span id="redo-text"></span> <b id="redo-key">R</b></button>
   <button id="skip" class="plain" type="button">Skip</button>
   <div id="stick" hidden><i></i></div>
@@ -80,7 +81,7 @@
   <section id="sides">
     <h2>Who do you light for?</h2>
     <div><button id="side-1" class="big" type="button"></button><button id="side-2" class="big" type="button"></button></div>
-    <p class="sheet">Every lantern you light counts for your team today.</p>
+    <p class="sheet">Your best run on every rooftop counts for your team today.</p>
   </section>
   <section id="watch">
     <p><b id="banner-crew"></b> <span id="banner-score"></span> <span id="banner-dare"></span></p>
@@ -91,11 +92,11 @@
     <div class="sheet">
       <p id="score"></p>
       <h2 id="verdict"></h2>
-      <p class="crew"><span>You are the <b id="crew"></b></span> <button id="rename" class="plain" type="button">Another name</button></p>
+      <p class="crew"><span>You are the <b id="crew"></b></span> <button id="rename" class="link" type="button">Another name</button></p>
       <p id="detail"></p>
       <p id="tally-2" class="tally"><b id="tally-2-0"></b><b id="tally-2-1"></b></p>
       <button id="again" class="big" type="button">Play again</button>
-      <div id="more"><button id="others" class="plain" type="button">New crew</button> <button id="next" class="big" type="button" hidden></button> <button id="perfect" class="plain" type="button">A perfect run</button></div>
+      <div id="more"><button id="others" class="plain" type="button">New crew</button> <button id="next" class="big" type="button" hidden></button> <button id="perfect" class="link" type="button">A perfect run</button></div>
     </div>
     <div class="sheet" id="take">
       <canvas id="photo" role="img" aria-label="A picture of this run: the paths of all five runners, drawn as light"></canvas>

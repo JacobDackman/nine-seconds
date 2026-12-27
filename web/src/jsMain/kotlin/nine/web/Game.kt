@@ -22,8 +22,8 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
     /** Ticks since the phase began. */
     private var since = 0
 
-    /** Seconds without a hand on the controls. */
-    val idle get() = if (phase == Phase.READY || phase == Phase.END) since / TICKS_PER_SECOND else 0
+    /** The clock waits for this crew, which may be talking over a plan. */
+    val waits get() = phase == Phase.READY
     val frame get() = reel.frame
     val replay get() = Replay(mapNumber!!, crew, reel.tracks, side)
 

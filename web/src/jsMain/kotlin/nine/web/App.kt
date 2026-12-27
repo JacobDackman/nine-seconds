@@ -116,7 +116,8 @@ class App {
     /** A press on the title: choose a side first if two teams are up. */
     fun play() {
         broken = false
-        if (booth.versus && place != Place.SIDES) {
+        // A crew stays with the team it chose.
+        if (booth.versus && place != Place.SIDES && !known) {
             game = null
             place = Place.SIDES
             pause = 0
@@ -238,6 +239,7 @@ class App {
             Place.GAME -> repeat(if (game!!.hurry) HURRY else 1) { gameTick() }
             Place.END -> {
                 pause++
+                if (deserted(END_SECONDS)) return home(alone = true)
                 val turn = steer()
                 if (turn != 0 && patience >= 1) {
                     onTurn(turn)
@@ -245,7 +247,7 @@ class App {
                 }
                 val sure = input.pressed && patience >= 1 && calm >= CALM_TICKS
                 calm = if (input.pressed) 0 else calm + 1
-                if (sure) onPress() else if (pause > END_SECONDS * TICKS_PER_SECOND) home(alone = true)
+                if (sure) onPress()
             }
         }
     }
@@ -268,8 +270,29 @@ class App {
             sound.end(result!!.lights)
             place = Place.END
             pause = 0
-        } else if (g.idle >= IDLE_SECONDS) home(alone = true)
+        } else if (g.waits && deserted(IDLE_SECONDS)) home(alone = true)
     }
+
+    /** A phone that no booth has set up is somebody's own. There nobody is waiting for the next turn. */
+    private val own get() = !booth.staffed && window.matchMedia("(pointer: coarse) and ((max-width: 600px) or (max-height: 600px))").matches
+
+    /** Ticks without a touch. The replay is there to be watched, so the score counts from when it came up. */
+    private val quiet get() = if (place == Place.END) minOf(input.quiet, pause) else input.quiet
+
+    /** Nobody has touched anything for that long. */
+    private fun deserted(seconds: Int) = !own && quiet >= seconds * TICKS_PER_SECOND
+
+    /** Seconds until the game gives this crew up, once there are only a few. */
+    val leaving: Int?
+        get() {
+            val limit = when {
+                own || halted -> return null
+                place == Place.GAME && game?.waits == true -> IDLE_SECONDS
+                place == Place.END -> END_SECONDS
+                else -> return null
+            }
+            return (limit - quiet / TICKS_PER_SECOND).takeIf { it <= WARNING_SECONDS }
+        }
 
     /** A push to the left or right, once each time: -1, 1 or 0. */
     private fun steer(): Int {
@@ -329,8 +352,10 @@ class App {
         (Date().let { Date.UTC(it.getFullYear(), it.getMonth(), it.getDate()) } / 86_400_000).toInt() % MAPS.size
 
     private companion object {
-        const val IDLE_SECONDS = 45
+        /** Five friends may take their time over a plan. */
+        const val IDLE_SECONDS = 90
         const val END_SECONDS = 60
+        const val WARNING_SECONDS = 10
         const val SIDES_SECONDS = 30
         const val KEEP_SECONDS = 180
         const val PAUSE_TICKS = 3 * TICKS_PER_SECOND / 4

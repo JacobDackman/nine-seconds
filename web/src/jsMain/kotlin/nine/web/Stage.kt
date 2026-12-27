@@ -100,7 +100,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             if (b != null) hidden(f, b)
             sparks(f)
             if (names) {
-                names(f, brim)
+                names(f, brim, sight)
                 moment?.let { saved(f, it) }
             }
             if (ready) {
@@ -119,6 +119,14 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
     }
 
     private var near = 1.0
+
+    /** The tiles from left to right that are in sight, while the view leans in. */
+    private val sight: ClosedFloatingPointRange<Double>
+        get() {
+            val m = map!!
+            val x = target?.takeIf { near > 1 }?.x?.tiles ?: return 0.0..m.width.toDouble()
+            return max(0.0, x - (x + left / size) / near)..min(m.width.toDouble(), x + ((canvas.width - left) / size - x) / near)
+        }
     private var sharp = 1.0
 
     private var target: Moment? = null
@@ -137,7 +145,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
     }
 
     /** In the replay: the name of whoever lit a lantern jumps out of it. */
-    private fun Pen.names(f: Frame, brim: Double) {
+    private fun Pen.names(f: Frame, brim: Double, sight: ClosedFloatingPointRange<Double> = 0.0..f.map.width.toDouble()) {
         for ((i, l) in f.map.lights.withIndex()) {
             val age = f.tick - f.takenAt[i]
             if (f.takenAt[i] < 0 || age > NAME_TICKS) continue
@@ -145,7 +153,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             // Over a lantern on the first rows there may be no room.
             val high = l.y.tiles - 1.15 - 0.35 * grown - i % 2 * 0.6
             val y = if (l.row == 0 || l.y.tiles - 2.95 < brim) l.y.tiles + 0.95 + i % 2 * 0.6 * grown else high
-            at(l.x.tiles.coerceIn(1.2, f.map.width - 1.2), y, 0.4 + 0.6 * grown) {
+            at(l.x.tiles.coerceIn(sight.start + 1.3, sight.endInclusive - 1.3), y, 0.4 + 0.6 * grown) {
                 globalAlpha = min(1.0, (NAME_TICKS - age) / 12.0)
                 rotate(if (i % 2 == 0) -0.06 else 0.06)
                 font = "0.95px 'Lilita One'"
@@ -265,7 +273,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         font = if (big) "0.5px 'Lilita One'" else "700 0.4px Figtree"
         val w = measureText(text).width + 0.5
         val k = readable
-        at(x.coerceIn(k * w / 2, map!!.width - k * w / 2), y, k) {
+        at(x.coerceIn(sight.start + k * w / 2, sight.endInclusive - k * w / 2), y, k) {
             textAlign = CanvasTextAlign.CENTER
             inked(color, 0.055) { box(-w / 2, -0.32, w, 0.62, 0.16) }
             fillStyle = ink

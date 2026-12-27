@@ -56,6 +56,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const answer = (p, what, arg) => Promise.race([p.evaluate(what, arg), wait(8000).then(() => { throw new Error('the page hangs') })])
 const text = (p, id) => answer(p, (id) => document.getElementById(id).textContent, id)
 const pad = (p, state, ticks) => answer(p, ([state, ticks]) => { window.pad = state; return step(ticks) }, [state, ticks])
+/** Hardly anything to draw, so that minutes pass quickly. */
+const SMALL = { viewport: { width: 400, height: 225 } }
+/** Lets time pass, in pieces, so that a slow machine doesn't look like a page that hangs. */
+const sit = async (p, state, seconds) => { for (let i = 0; i < seconds; i += 3) await pad(p, state, 180) }
 const same = (is, should, what) => { if (is !== should) throw new Error(`${what}: ${is} instead of ${should}`) }
 
 /** Films until the clip is ready. A recorder works in real time, so the page gets a moment between the steps. */
@@ -89,9 +93,9 @@ const teams = (p, a, b) => answer(p, ([a, b]) => {
 /** Today's perfect runs on the board, played for two teams, as after a busy morning. */
 const busy = (p) => answer(p, (runs) => {
   const d = new Date(), two = (n) => String(n).padStart(2, '0'), day = [d.getFullYear(), two(d.getMonth() + 1), two(d.getDate())].join('-')
-  localStorage.setItem('nine.board', runs.map((r, i) => `${day} ${r} for=${i % 2 ? 'Comets' : 'Foxes'}`).join('\n'))
-  localStorage.setItem('nine.side0', 'Comets')
-  localStorage.setItem('nine.side1', 'Foxes')
+  localStorage.setItem('nine.board', runs.map((r, i) => `${day} ${r} for=${i % 2 ? 'Northern%20Lights%20XX' : 'Southern%20Cross%20XXX'}`).join('\n'))
+  localStorage.setItem('nine.side0', 'Northern Lights XX')
+  localStorage.setItem('nine.side1', 'Southern Cross XXX')
 }, [...PROOFS, ...PROOFS, ...PROOFS])
 
 const checks = {
@@ -136,6 +140,52 @@ const checks = {
     if ((await text(p, 'detail')).includes('Best run')) throw new Error('praised for nothing')
     await answer(p, () => { again.click(); step(5) })
     same(await text(p, 'target'), '1. First Light', 'nothing to beat')
+  },
+
+  async 'a crew may take its time over a plan, and an empty booth goes back to the title'(open) {
+    const p = await open('', SMALL)
+    const phase = () => answer(p, () => game.dataset.phase)
+    await answer(p, () => { play.click(); step(5); skip.click(); step(30) })
+    // Almost two minutes of talking, with a hand on the button now and then.
+    for (let i = 0; i < 2; i++) {
+      await sit(p, {}, 54)
+      await pad(p, { down: [0] }, 5)
+    }
+    same(await phase(), 'ready', 'while they talk')
+    await sit(p, {}, 84)
+    same(/^Still there\? \d+$/.test(await text(p, 'leaving')), true, 'the page asks')
+    await pad(p, { down: [0] }, 5)
+    same(await answer(p, () => leaving.hidden), true, 'somebody is there')
+    await sit(p, {}, 93)
+    same(await phase(), 'title', 'after a minute and a half without a touch')
+    // At the score, too, whoever still uses the page keeps it.
+    await toTheScore(p)
+    for (let i = 0; i < 2; i++) {
+      await sit(p, {}, 42)
+      await answer(p, () => { window.dispatchEvent(new PointerEvent('pointermove')); step(5) })
+    }
+    same(await phase(), 'end', 'a hand on the mouse')
+    await sit(p, {}, 63)
+    same(await phase(), 'title', 'and nobody')
+  },
+
+  async 'on their own phone nobody loses the score'(open) {
+    const p = await open('', { ...SMALL, hasTouch: true, isMobile: true })
+    await toTheScore(p)
+    await sit(p, {}, 100)
+    same(await answer(p, () => game.dataset.phase), 'end', 'a long while later')
+  },
+
+  async 'a crew stays with its team, and its best run counts'(open) {
+    const p = await open()
+    await teams(p, 'Comets', 'Foxes')
+    await toTheScore(p)
+    const lit = parseInt(await text(p, 'score'))
+    await answer(p, () => { again.click(); step(5) })
+    same(await answer(p, () => game.dataset.phase), 'ready', 'no second choice')
+    await toTheScore(p)
+    same(await text(p, 'tally-2-0'), Math.max(lit, parseInt(await text(p, 'score'))) + ' Comets', 'two runs of one crew')
+    same(await text(p, 'tally-2-1'), '0 Foxes', 'the others')
   },
 
   async 'one tap on the house does not end anything'(open) {
@@ -225,7 +275,7 @@ const checks = {
   },
 
   async 'nothing covers anything, on any screen'(open) {
-    const screens = [[1280, 720], [1920, 1080], [1024, 768, true], [1080, 1920], [768, 1024, true], [844, 390, true], [390, 844, true]]
+    const screens = [[1280, 720], [1920, 1080], [1024, 768, true], [1080, 1920], [768, 1024, true], [844, 390, true], [750, 342, true], [390, 844, true]]
     await Promise.all(screens.map(async ([width, height, touch]) => {
       const p = await open('', { viewport: { width, height }, hasTouch: touch, isMobile: touch })
       const clear = async (where, ...ids) => {
@@ -256,13 +306,16 @@ const checks = {
       await clear('second turn', 'who', 'power', 'act', 'redo', 'home', 'mute')
       await clear('second turn', 'live', 'redo', 'home', 'mute')
       // The score, on the usual screen and on one that stands upright.
-      if (!touch && width < 1920) {
+      if (width !== 390 && width !== 768) {
         for (let phase = 'ready'; phase !== 'end';) {
           phase = await pad(p, phase === 'ready' ? { x: 1 } : {}, 40)
           if (phase === 'show') await clear('replay', 'moment', 'live', 'skip', 'home', 'mute')
         }
         await clear('score', 'code', 'photo', 'score', 'again', 'others', 'film', 'mute', 'home')
         await clear('score', 'take', 'mute', 'home', 'verdict')
+        // The card itself, too, with the longest names a team may have.
+        await answer(p, () => { for (const b of document.querySelectorAll('#tally-2 b')) if (b.scrollWidth > b.clientWidth) throw new Error('a team name is cut'); end.firstElementChild.id = 'result' })
+        await clear('score', 'result', 'take')
         await answer(p, () => { home.click(); step(5) })
         await clear('title after a run', 'board-box', 'last', 'play', 'mute', 'before', 'after')
       }

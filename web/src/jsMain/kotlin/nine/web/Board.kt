@@ -54,8 +54,8 @@ class Board {
         return here.filter { it.day == today() }.ifEmpty { here }.sortedWith(ORDER)
     }
 
-    /** Lanterns lit today for a team, on any rooftop. */
-    fun total(team: String) = entries.filter { it.day == today() && it.team == team }.sumOf { it.lights }
+    /** Lanterns lit today for a team. Of each crew only the best run on a rooftop counts, so that many fans beat one who never stops. */
+    fun total(team: String) = entries.filter { it.day == today() && it.team == team }.groupBy { it.replay.crew to it.replay.map }.values.sumOf { runs -> runs.maxOf { it.lights } }
 
     fun add(replay: Replay, cause: Cause?, before: List<String> = emptyList()): Entry {
         val e = Entry(replay.encode(), today(), replay, before, cause)

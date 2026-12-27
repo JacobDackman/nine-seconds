@@ -13,6 +13,7 @@ import org.w3c.dom.url.URL
 import org.w3c.files.Blob
 import org.w3c.files.BlobPropertyBag
 import kotlin.math.ceil
+import kotlin.math.min
 
 private val POWERS = mapOf(
     Runner.BRICK to "Leaves a brick on a plate, so its gate stays open.",
@@ -153,6 +154,9 @@ class Screen(private val app: App) {
         find("mute").classList.toggle("asleep", app.sound.asleep && app.input.kind == Input.Kind.PAD && !app.sound.muted)
         root.classList.toggle("down", sheets.scrollTop > 30)
         status(f, game)
+        val soon = app.leaving
+        find("leaving").hidden = soon == null
+        if (soon != null) say("leaving", "Still there? $soon")
         if (app.place != App.Place.END && app.place != App.Place.KEEP) {
             seen -= "end"
             clip?.stop()
@@ -343,7 +347,7 @@ class Screen(private val app: App) {
         if (!on) return
         val sums = List(2) { app.board.total(app.booth.sides[it]) }
         for (i in 0..1) say("tally-$box-$i", "${sums[i]} ${app.booth.sides[i]}")
-        find("tally-$box").classList.toggle("long", app.booth.sides.sumOf { it.length } > LONG_NAMES)
+        find("tally-$box").style.setProperty("--fit", "${min(1.0, LONG_NAMES.toDouble() / app.booth.sides.sumOf { it.length })}")
         find("tally-$box").style.setProperty("--share", "${if (sums.sum() == 0) 50 else sums[0] * 100 / sums.sum()}%")
     }
 
@@ -376,7 +380,7 @@ class Screen(private val app: App) {
         changed("end", e.code) {
             say("score", "${e.lights} of $LIGHTS")
             say("verdict", when (e.lights) {
-                LIGHTS -> if (e.replay.map == MAPS.lastIndex) "Cloud Nine is yours!" else "Cloud nine!"
+                LIGHTS -> if (e.replay.map == MAPS.lastIndex) "The last roof is yours!" else "All nine!"
                 in 7..8 -> "So close!"
                 in 5..6 -> "Good crew!"
                 0 -> "The owls win!"

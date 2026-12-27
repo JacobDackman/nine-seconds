@@ -187,6 +187,12 @@ button dead and sees which lanterns stay dark: that is how it knows that Span's 
 of that crashed for crews whose best moment was somebody's last lantern, because it tried to list the helpers of a
 runner who had none. The compiler was content. Playing a few bad runs in a browser found it.
 
+A sixth auditor took the sentence "the clock waits while they talk" at its word, and talked. After 45 seconds the game
+threw the crew out, plan and all. That limit was ours, meant for people who had walked away, and it counted from the
+start of the turn and not from the last touch. Every test we had was in a hurry. Now one of them sits there for two
+minutes, and another looks at the score card itself at every size, because at full HD with two teams it had
+grown past the edge of the screen while each thing on it was in its place.
+
 The third auditor also found sentences in these documents that weren't true, one of them about gamepads. They are
 corrected.
 
