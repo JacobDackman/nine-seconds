@@ -340,11 +340,12 @@ class Screen(private val app: App) {
         val lit = if (game.warmUp) -1 else game.frame.takenAt.indices.count { game.frame.takenAt[it] >= 0 || (sure?.takenAt?.get(it) ?: -1) >= 0 }
         // Their run is on the board from the replay on, and here once is enough.
         val best = app.board.best(app.map).filter { it !== app.result || game.phase != Game.Phase.SHOW }.take(LIVE_ROWS)
-        changed("live", best.map { it.code } to lit) {
+        val left = if (lit == LIGHTS) TURN_TICKS - 1 - game.frame.takenAt.indices.maxOf { i -> game.frame.takenAt[i].takeIf { it >= 0 } ?: sure!!.takenAt[i] } else 0
+        changed("live", Triple(best.map { it.code }, lit, left)) {
             find("live-board").innerHTML = ""
-            val place = best.count { it.lights > lit }
+            val place = best.count { it.lights > lit || (lit == LIGHTS && it.lights == lit && it.left > left) }
             val rows = best.map { Triple(it.crew, it.lights, it.left) }.toMutableList()
-            if (lit >= 0) rows.add(place, Triple(app.crewName, lit, 0))
+            if (lit >= 0) rows.add(place, Triple(app.crewName, lit, left))
             for ((i, r) in rows.withIndex()) row(find("live-board"), r.first, r.second, r.third).classList.toggle("us", lit >= 0 && i == place)
         }
     }
