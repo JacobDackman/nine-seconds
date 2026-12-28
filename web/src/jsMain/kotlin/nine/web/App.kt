@@ -134,7 +134,7 @@ class App {
     /** From the warm-up to the rooftop itself. */
     fun begin() {
         target = guest?.takeIf { it.replay.map == map } ?: board.best(map).firstOrNull()
-        game = Game(map, crew, if (booth.versus) side else 0, input, sound)
+        game = Game(map, crew, if (booth.versus) side else 0, input, sound, fresh = !known)
     }
 
     /** There are more rooftops. */
@@ -191,7 +191,7 @@ class App {
         pause = 0
     }
 
-    /** On, as fast as the game allows: past the warm-up, the replay or the score. */
+    /** On, as fast as the game allows: past the warm-up, the rest of a turn, the replay or the score. */
     private fun skip() {
         val g = game
         when {
@@ -199,6 +199,7 @@ class App {
             place != Place.GAME || g == null -> play()
             g.warmUp -> begin()
             g.lastWord -> g.go()
+            g.mayFinish -> g.finish()
             else -> g.skip()
         }
     }

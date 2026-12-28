@@ -81,6 +81,7 @@ class Screen(private val app: App) {
         click("skip") { if (app.game?.warmUp == true) app.begin() else app.game?.skip() }
         click("go") { app.game?.go() }
         click("redo") { app.game?.redo() }
+        click("done") { app.game?.finish() }
         click("rename") { app.rename() }
         click("perfect") { app.showPerfect() }
         click("before") { app.pick(app.map - 1) }
@@ -105,6 +106,7 @@ class Screen(private val app: App) {
             when (e.code) {
                 "Escape" -> if (app.halted) staff.close() else leave()
                 "KeyR" -> app.game?.redo()
+                "KeyN" -> app.game?.finish()
                 "KeyM" -> app.sound.muted = !app.sound.muted
                 "F2" -> if (app.halted) staff.close() else staff.open()
             }
@@ -283,6 +285,15 @@ class Screen(private val app: App) {
         say("act-left", "× $left")
         find("act").classList.toggle("can", stage.can)
         find("act").classList.toggle("on", stage.works)
+        find("done").hidden = !game.mayFinish
+        if (game.mayFinish) {
+            say("done-text", if (r == Runner.entries.last()) "Done? See all five" else "Done? Next runner")
+            say("done-key", when (app.input.kind) {
+                Input.Kind.KEYS -> "N"
+                Input.Kind.PAD -> "Start"
+                Input.Kind.TOUCH -> ""
+            })
+        }
         find("hint").classList.toggle("nudge", game.nudge > 0)
         say("hint", if (game.phase != Game.Phase.READY) "" else if (game.me > 0 || !game.warmUp) "Move to start the clock" else when (app.input.kind) {
             Input.Kind.KEYS -> "Run with the arrow keys"

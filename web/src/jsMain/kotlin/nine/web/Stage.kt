@@ -109,8 +109,8 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             }
             if (game != null && (ready || game.phase == Game.Phase.PLAY)) promised(f, game.before)
             if (ready && me == Runner.BRICK.ordinal) {
-                pairs(f.map)
-                warning(f.map)
+                val labels = pairs(f.map)
+                if (game.fresh) warning(f.map, labels)
             }
             overhead(f, me, time, key.takeIf { !ready })
             if (game != null && game.phase == Game.Phase.PLAY) game.before?.let { changes(f, it, me) }
@@ -264,7 +264,8 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         val b = f.runners[me]
         if (b.leftAt >= 0 && f.tick - b.leftAt < LEFT_TICKS && f.takenAt[b.left] < 0) {
             val l = f.map.lights[b.left]
-            pill(l.x.tiles, l.y.tiles + 0.75, "${Runner.entries[before.takenBy[b.left]].label} lights this one", PAPER, INK)
+            // On the last rows it goes above the tick and the key, for below is the card.
+            pill(l.x.tiles, l.y.tiles + if (l.row >= f.map.height - 2) -2.3 - 0.35 * readable else 0.75, "${Runner.entries[before.takenBy[b.left]].label} lights this one", PAPER, INK)
         }
     }
 
@@ -347,8 +348,9 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         }
     }
 
-    /** Which plate opens which gate. */
-    private fun Pen.pairs(m: GameMap) {
+    /** Which plate opens which gate. Returns where it put the labels. */
+    private fun Pen.pairs(m: GameMap): List<Pair<Double, Double>> {
+        val labels = mutableListOf<Pair<Double, Double>>()
         // Labels go below, but not on the last row, where the card would cover them.
         val low = m.height - 1.0
         for (k in 0 until World.GATES) {
@@ -366,29 +368,32 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
                     m.lookouts.none { abs(it.at.x.tiles - x - dx) < 1.6 && it.at.y.tiles - y - dy in -0.8..1.6 }
                 val (dx, dy) = listOf(0.0 to 0.9, 0.0 to -1.0, -1.7 to 0.0, 1.7 to 0.0).firstOrNull { free(it.first, it.second) } ?: (0.0 to if (y > low) -1.0 else 0.9)
                 pill(x + dx, y + dy, text, PAPER, INK)
+                labels += x + dx to y + dy
             }
             label(plate.first, plate.second, "plate")
             label(to.first, to.second, "gate")
         }
+        return labels
     }
 
-    /** What an owl does, before it does it: beside the first one that has room for the words. */
-    private fun Pen.warning(m: GameMap) {
+    /** What an owl does, before it does it: as close to one as there is room for the words. */
+    private fun Pen.warning(m: GameMap, labels: List<Pair<Double, Double>>) {
         val lines = listOf("If an owl sees you,", "your lanterns go out")
         val k = readable
         font = "700 0.4px Figtree"
         val w = (lines.maxOf { measureText(it).width } + 0.6) * k
         val h = 1.15 * k
-        val taken = m.lights.map { it.x.tiles to it.y.tiles - 0.3 } + m.lookouts.map { it.at.x.tiles to it.at.y.tiles } + m.starts.first().let { it.x.tiles to it.y.tiles } +
+        // Every lantern has an arrow over it, and the runner two matches.
+        val taken = labels.flatMap { (x, y) -> listOf(x - 0.6 * k to y, x + 0.6 * k to y) } + m.lights.flatMap { listOf(it.x.tiles to it.y.tiles - 0.3, it.x.tiles to it.y.tiles - 1.3) } + m.lookouts.flatMap { listOf(it.at.x.tiles to it.at.y.tiles, it.at.x.tiles to it.at.y.tiles - 0.7) } + m.starts.first().let { listOf(it.x.tiles to it.y.tiles, it.x.tiles to it.y.tiles - 1.0) } +
             (0 until m.width * m.height).filter { m.plateAt(it % m.width, it / m.width) >= 0 || m.gateAt(it % m.width, it / m.width) >= 0 }.map { it % m.width + 0.5 to it / m.width + 0.8 }
         // Nor under a thumb.
         val thumb = window.document.getElementById("act")!!.getBoundingClientRect().takeIf { it.width > 0 }?.let { (((it.left + it.width / 2) * sharp - left) / size) to (((it.top + it.height / 2) * sharp - top) / size) }
         fun covers(x: Double, y: Double) = taken.count { (tx, ty) -> abs(tx - x) < w / 2 + 0.5 && abs(ty - y) < h / 2 + 0.6 } +
             if (thumb != null && abs(thumb.first - x) < w / 2 + 1.5 && abs(thumb.second - y) < h / 2 + 1.5) 3 else 0
-        val spots = m.lookouts.flatMap { l ->
-            listOf(0.0, -3.0, 3.0).flatMap { aside -> listOf(1.75, -1.9, 2.6, -2.8).map { l.at.x.tiles + aside to l.at.y.tiles + it } }
-        }.map { (x, y) -> x.coerceIn(w / 2, m.width - w / 2) to y }
-        val (x, y) = spots.filter { it.second in h / 2..m.height - h / 2 + 0.2 }.minByOrNull { covers(it.first, it.second) } ?: return
+        fun far(x: Double, y: Double) = m.lookouts.minOf { hypot(it.at.x.tiles - x, it.at.y.tiles - y) }
+        fun steps(size: Double, half: Double) = (0..((size - 2 * half) * 4).toInt()).map { half + it / 4.0 }
+        val spots = steps(m.width.toDouble(), w / 2).flatMap { x -> steps(m.height + 0.2, h / 2).map { x to it } }
+        val (x, y) = spots.minByOrNull { (x, y) -> 100 * covers(x, y) + far(x, y) } ?: return
         at(x, y, k) {
             textAlign = CanvasTextAlign.CENTER
             inked(DANGER, 0.055) { box(-w / k / 2, -h / k / 2, w / k, h / k, 0.18) }

@@ -56,6 +56,9 @@ ol { list-style: none; padding: 0; display: flex; }
 .slow #top > :not(#clock) { opacity: 0; }
 #hint { white-space: nowrap; padding: calc(var(--u) * .7) calc(var(--u) * 1.4); border-radius: calc(var(--u) * 1); background: var(--ink); color: var(--paper); font-weight: 800; }
 #hint:empty { display: none; }
+/* Above the part of the screen that takes thumbs. */
+#done { position: relative; z-index: 1; display: flex; align-items: center; gap: calc(var(--u) * .8); white-space: nowrap; font-size: calc(var(--u) * 1.6) !important; padding-block: calc(var(--u) * .45) !important; }
+#done-key:empty { display: none; }
 
 #call { position: fixed; left: 50%; top: 40%; translate: -50% -50%; min-height: 0; gap: calc(var(--u) * .8); padding: calc(var(--u) * 1.8) calc(var(--u) * 4); text-align: center; }
 #call { pointer-events: none; }
@@ -65,7 +68,7 @@ ol { list-style: none; padding: 0; display: flex; }
 #call-pass:empty { display: none; }
 #redo { --held: 0%; position: fixed; left: 50%; bottom: calc(var(--u) * 7.8); translate: -50% 0; white-space: nowrap; display: flex; align-items: center; gap: calc(var(--u) * .8); font-size: calc(var(--u) * 2); background: linear-gradient(90deg, var(--glow) var(--held), #fff var(--held)); box-shadow: 0 calc(var(--u) * .4) 0 var(--ink); }
 #redo svg { width: 1.3em; height: 1.3em; fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-#redo-key { font: 400 .9em/1 "Lilita One"; padding: .25em .5em .3em; background: var(--glow); border: calc(var(--u) * .2) solid var(--ink); border-bottom-width: calc(var(--u) * .4); border-radius: calc(var(--u) * .6); }
+:is(#redo-key, #done-key) { font: 400 .9em/1 "Lilita One"; padding: .25em .5em .3em; background: var(--glow); border: calc(var(--u) * .2) solid var(--ink); border-bottom-width: calc(var(--u) * .4); border-radius: calc(var(--u) * .6); }
 #hint.nudge { animation: nudge .25s 2; }
 @keyframes nudge { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
@@ -75,8 +78,8 @@ ol { list-style: none; padding: 0; display: flex; }
 }
 
 #touch { position: fixed; inset: 0; touch-action: none; }
-#stick { position: fixed; width: 112px; height: 112px; margin: -56px; border-radius: 50%; border: 3px solid var(--ink); background: rgb(255 255 255 / .35); pointer-events: none; }
-#stick i { position: absolute; inset: 28px; border-radius: 50%; background: var(--me); border: 3px solid var(--ink); }
+#stick { --size: 112px; position: fixed; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); border-radius: 50%; border: 3px solid var(--ink); background: rgb(255 255 255 / .35); pointer-events: none; }
+#stick i { position: absolute; inset: 25%; border-radius: 50%; background: var(--me); border: 3px solid var(--ink); }
 
 /* What the replay took its time for, where the runner's card was. */
 #moment { position: fixed; left: 50%; bottom: calc(var(--u) * 1.2); translate: -50% 0; min-height: 0; padding: calc(var(--u) * 1) calc(var(--u) * 2.6); white-space: nowrap; font: 400 calc(var(--u) * 3)/1 "Lilita One"; animation: rise .3s; }
@@ -237,6 +240,9 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
 
 /* A phone held sideways: the right side belongs to the thumb. */
 @media (pointer: coarse) and (min-aspect-ratio: 1/1) {
+  /* It fits the card, but takes a thumb that lands beside it. */
+  #done { min-height: 0; }
+  #done::after { content: ""; position: absolute; inset: -10px; }
   [data-phase=ready] #redo { left: 8px; right: auto; bottom: 16px; width: max(130px, var(--u) * 14); font-size: max(13px, var(--u) * 1.5); }
 }
 
@@ -272,7 +278,7 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   #team { justify-content: flex-start; }
   #card { margin-top: 5vw; max-width: 94vw; height: auto; min-height: 13vw; padding-block: 1.5vw; }
   #card { position: relative; }
-  #hint { position: absolute; top: calc(100% + 4vw); left: 50%; translate: -50% 0; font-size: 4vw; }
+  #hint, #done { position: absolute; top: calc(100% + 4vw); left: 50%; translate: -50% 0; font-size: 4vw !important; }
   #act { right: 22vw; bottom: 13vh; width: 26vw; height: 26vw; }
   #moment { bottom: auto; top: calc(env(safe-area-inset-top) + 25vw); width: max-content; max-width: 90vw; white-space: normal; text-align: center; text-wrap: balance; font-size: 6vw; }
   #redo, [data-phase=ready] #redo { bottom: 3vh; left: 41vw; width: max-content; max-width: 66vw; white-space: normal; justify-content: center; padding: 2vw 4vw; font-size: 4vw; }
@@ -338,7 +344,7 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   #take > div { width: 34vw; }
   #code { width: 34vw; height: 34vw; }
   [data-phase=end] menu { top: 4vw; right: 8vw; }
-  #hint { font-size: 3vw; }
+  #hint, #done { font-size: 3vw !important; }
   .kept #take { flex-direction: column; }
   .kept #take > div { width: 60vw; }
 }
@@ -352,10 +358,10 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   :is([data-phase=title], [data-phase=sides], [data-phase=end]) #mute.asleep::before { top: auto; right: auto; left: 50%; bottom: 1.5vw; translate: -50% 0; font-size: 3vw; }
 }
 
-/* Upright at a booth, below the rooftop: the board, for all who watch and wait. Thumbs need that room for themselves. */
-@media (max-aspect-ratio: 13/20) and (min-width: 600px) and (not (pointer: coarse)) {
+/* Upright at a booth, below the rooftop: the board, for all who watch and wait. */
+@media (max-aspect-ratio: 13/20) and (min-width: 600px) and (not (pointer: coarse)), (max-aspect-ratio: 3/5) and (min-width: 600px) {
   :is([data-phase=ready], [data-phase=play], [data-phase=rewind], [data-phase=show])#game { grid-template-rows: auto 60vw 18vw 1fr; }
-  #live { width: 88vw; min-height: 0; align-self: start; justify-self: center; align-items: stretch; margin-top: 10vw; padding: 2.4vw 4vw; gap: 1.6vw; }
+  #live { width: 88vw; min-height: 0; align-self: start; justify-self: center; align-items: stretch; margin-top: 12.4vw; padding: 2.4vw 4vw; gap: 1.6vw; }
   #live h2 { font-size: 5.4vw; text-align: center; }
   #live .tally { font-size: calc(3.6vw * var(--fit, 1)); padding: 1.6vw 2vw; }
   #live .runs { font-size: 3.6vw; }
@@ -365,12 +371,17 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   :is([data-phase=ready], [data-phase=play], [data-phase=show]) #live { display: flex; }
   #card { zoom: 1.2; margin-top: 3vw; }
   #moment { bottom: auto; top: calc(env(safe-area-inset-top) + 87vw); }
-  #hint { font-size: 3vw; top: calc(100% + 1.2vw); }
+  #hint, #done { font-size: 3vw !important; top: calc(100% + .5vw); }
   #skip { bottom: 2vw; left: 2vw; font-size: 2.6vw; }
   menu { flex-direction: row; }
   [data-phase=end] menu { top: .7vw; right: 6vw; }
   [data-phase=end] menu button { width: 6.6vw; height: 6.6vw; }
   #end { padding-top: 8vw; }
+  #score { font-size: 11vw; }
+  #end > .sheet, #end > .sheet:first-child { padding-block: 1.8vw; gap: 1.5vw; }
+}
+
+@media (max-aspect-ratio: 13/20) and (min-width: 600px) {
   /* The board, and the code of the last run, both on one screen. */
   #title, #title:has(#board-box[hidden]):has(#last[hidden]) { gap: 2vw; }
   #aside { gap: 1.6vw; }
@@ -378,6 +389,19 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
   #aside #last { padding: 1.4vw; }
   #last-code, .dense #last-code { width: 21vw; height: 21vw; }
   #title:has(#last:not([hidden])):has(#tally-1:not([hidden])) #board li:nth-child(n+2) { display: none; }
-  #score { font-size: 11vw; }
-  #end > .sheet, #end > .sheet:first-child { padding-block: 1.8vw; gap: 1.5vw; }
+}
+
+/* The same with a touch screen: three rows of the board, and below them thumbs have the room, with a stick and a button that grow with the screen. */
+@media (max-aspect-ratio: 1/1) and (min-width: 600px) and (pointer: coarse) {
+  #done { left: 38%; }
+  #stick { --size: max(112px, 17vw); }
+  #act { font-size: max(20px, 3.2vw); }
+}
+@media (max-aspect-ratio: 3/5) and (min-width: 600px) and (pointer: coarse) {
+  #card { zoom: 1; }
+  #live:has(#tally-3:not([hidden])) h2 { display: none; }
+  #live { margin-top: 11vw; padding: 1.8vw 3vw; gap: 1vw; }
+  #live .runs li:nth-child(n+4):not(.us), #live .runs li:nth-child(3):has(+ .us) { display: none; }
+  #act { bottom: 12vw; right: 10vw; width: 17vw; height: 17vw; }
+  #redo, [data-phase=ready] #redo { left: 6vw; translate: none; bottom: 3vw; max-width: 65vw; }
 }

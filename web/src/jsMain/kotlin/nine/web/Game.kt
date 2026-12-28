@@ -2,8 +2,8 @@ package nine.web
 
 import nine.*
 
-/** One go at a rooftop, from the first runner to the replay everybody watches. With no [mapNumber] it is the warm-up. */
-class Game(private val mapNumber: Int?, private val crew: Int, private val side: Int, private val input: Input, private val sound: Sound) {
+/** One go at a rooftop, from the first runner to the replay everybody watches. With no [mapNumber] it is the warm-up. [fresh] if it is the crew's first. */
+class Game(private val mapNumber: Int?, private val crew: Int, private val side: Int, private val input: Input, private val sound: Sound, val fresh: Boolean = false) {
     enum class Phase { READY, PLAY, REWIND, SHOW, END }
 
     var phase = Phase.READY
@@ -92,11 +92,24 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
     val earlier get() = reel.earlier
     private var lingered = 0
 
+    /** Whoever plays has said that this runner is done. Any move takes it back. */
+    private var done = false
+
+    /** An owl is looking at somebody, or has just caught them. */
+    private val tense get() = frame.runners.any { if (it.caughtAt < 0) it.seen > 0 else frame.tick - it.caughtAt < CAUGHT_TICKS }
+
+    /** The runner stands still with a match or a power left. Only the player knows whether that is a plan. */
+    val mayFinish get() = phase == Phase.PLAY && !warmUp && !done && !hurry && !tense && still > PONDER_TICKS
+
+    fun finish() {
+        if (mayFinish) done = true
+    }
+
     /** Nothing left to do for this runner, so time may fly. But nobody gets caught in a blur. */
     val hurry: Boolean
         get() {
-            if (phase != Phase.PLAY || warmUp) return false
-            if (frame.runners.any { if (it.caughtAt < 0) it.seen > 0 else frame.tick - it.caughtAt < CAUGHT_TICKS }) return false
+            if (phase != Phase.PLAY || warmUp || tense) return false
+            if (done) return true
             val b = frame.runners.last()
             val timing = b.usesLeft > 0 && (me == Runner.MIST.ordinal || me == Runner.JIG.ordinal)
             // Brick may be waiting for the right moment to put one more brick on a plate.
@@ -141,6 +154,7 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
 
     private fun play() {
         still = if (input.way == 0 && !input.button) still + 1 else 0
+        if (still == 0) done = false
         // In the first turn of the warm-up nobody has heard of a button yet.
         reel.tracks.last().add(input.way, input.button && !(warmUp && me == 0))
         advance()
@@ -222,6 +236,7 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
         since = 0
         held = 0
         hasty = false
+        done = false
     }
 
     private companion object {
@@ -249,6 +264,9 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
         const val SLOW_BEFORE = 34
         const val SLOW_AFTER = 8
         const val STILL_TICKS = 2 * TICKS_PER_SECOND / 3
+
+        /** Standing still for so long looks like being done. */
+        const val PONDER_TICKS = 3 * TICKS_PER_SECOND / 2
 
         /** Ticks before a new turn takes input, so that a key still held from the last one doesn't start it. */
         const val SETTLE = 24

@@ -275,7 +275,7 @@ const checks = {
   },
 
   async 'nothing covers anything, on any screen'(open) {
-    const screens = [[1280, 720], [1920, 1080], [1024, 768, true], [1080, 1920], [768, 1024, true], [844, 390, true], [750, 342, true], [390, 844, true]]
+    const screens = [[1280, 720], [1920, 1080], [1024, 768, true], [1080, 1920], [1080, 1920, true], [800, 1280, true], [768, 1024, true], [844, 390, true], [750, 342, true], [390, 844, true]]
     await Promise.all(screens.map(async ([width, height, touch]) => {
       const p = await open('', { viewport: { width, height }, hasTouch: touch, isMobile: touch })
       const clear = async (where, ...ids) => {
@@ -301,6 +301,9 @@ const checks = {
       await answer(p, () => { play.click(); step(5); if (game.dataset.phase === 'sides') document.getElementById('side-1').click(); step(5); skip.click(); step(40) })
       await clear('first turn', 'card', 'act', 'home', 'mute', 'top')
       await clear('first turn', 'live', 'home', 'mute')
+      await pad(p, { x: 1 }, 20)
+      await pad(p, null, 120)
+      await clear('a runner who stands still', 'done', 'who', 'power', 'act', 'live', 'home', 'mute')
       for (let phase = await pad(p, { x: 1 }, 30); phase !== 'ready';) phase = await pad(p, null, 40)
       await pad(p, null, 40)
       await clear('second turn', 'who', 'power', 'act', 'redo', 'home', 'mute')
@@ -321,6 +324,30 @@ const checks = {
       }
       await p.close()
     }))
+  },
+
+  async 'whoever is done with a match left can say so'(open) {
+    const p = await open()
+    await answer(p, () => { play.click(); step(5); skip.click(); step(40) })
+    const offered = () => answer(p, () => !done.hidden)
+    await pad(p, { x: 1 }, 20)
+    await pad(p, {}, 60)
+    same(await offered(), false, 'after a second')
+    await pad(p, {}, 60)
+    same(await offered(), true, 'after two seconds')
+    const left = async () => parseFloat(await text(p, 'clock'))
+    let before = await left()
+    await pad(p, { down: [9] }, 2)
+    await pad(p, {}, 30)
+    if (!(before - await left() > 1.5)) throw new Error('time does not fly: ' + (before - await left()))
+    // Any move takes it back.
+    await pad(p, { x: -1 }, 5)
+    before = await left()
+    await pad(p, {}, 30)
+    if (!(before - await left() < 0.7)) throw new Error('time still flies')
+    await pad(p, {}, 80)
+    await p.locator('#done').click({ noWaitAfter: true })
+    same(await pad(p, {}, 130), 'rewind', 'after a click')
   },
 
   async 'the booth goes on when the network is gone'(open) {

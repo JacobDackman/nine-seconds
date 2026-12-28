@@ -88,8 +88,10 @@ class Input {
             val s = stick?.takeIf { it.id == e.pointerId } ?: return@addEventListener
             s.dx = e.clientX - s.x
             s.dy = e.clientY - s.y
+            // On a large screen the stick is drawn larger, and reaches further.
+            val reach = knob.offsetWidth * 0.39
             val far = hypot(s.dx, s.dy)
-            val k = if (far > 44) 44 / far else 1.0
+            val k = if (far > reach) reach / far else 1.0
             (knob.firstElementChild as HTMLElement).style.transform = "translate(${s.dx * k}px,${s.dy * k}px)"
         })
         for (end in listOf("pointerup", "pointercancel")) window.addEventListener(end, { e ->
