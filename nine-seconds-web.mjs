@@ -103,23 +103,23 @@ initMetadataForObject(Letter, 'Letter');
 initMetadataForInterface(Comparator, 'Comparator');
 initMetadataForObject(Unit, 'Unit');
 initMetadataForClass(AbstractCollection, 'AbstractCollection', VOID, VOID, [Collection]);
-initMetadataForClass(AbstractMutableCollection, 'AbstractMutableCollection', VOID, AbstractCollection, [MutableIterable, Collection]);
+initMetadataForClass(AbstractMutableCollection, 'AbstractMutableCollection', VOID, AbstractCollection, [Collection, MutableIterable]);
 initMetadataForClass(IteratorImpl, 'IteratorImpl');
 initMetadataForClass(ListIteratorImpl, 'ListIteratorImpl', VOID, IteratorImpl);
-initMetadataForClass(AbstractMutableList, 'AbstractMutableList', VOID, AbstractMutableCollection, [KtList, MutableIterable, Collection]);
+initMetadataForClass(AbstractMutableList, 'AbstractMutableList', VOID, AbstractMutableCollection, [Collection, KtList, MutableIterable]);
 initMetadataForClass(AbstractMap, 'AbstractMap', VOID, VOID, [KtMap]);
 initMetadataForClass(AbstractMutableMap, 'AbstractMutableMap', VOID, AbstractMap, [KtMap]);
-initMetadataForClass(AbstractMutableSet, 'AbstractMutableSet', VOID, AbstractMutableCollection, [KtSet, MutableIterable, Collection]);
+initMetadataForClass(AbstractMutableSet, 'AbstractMutableSet', VOID, AbstractMutableCollection, [Collection, KtSet, MutableIterable]);
 initMetadataForCompanion(Companion_2);
 initMetadataForInterface(RandomAccess, 'RandomAccess');
-initMetadataForClass(ArrayList, 'ArrayList', ArrayList_init_$Create$, AbstractMutableList, [KtList, MutableIterable, Collection, RandomAccess]);
+initMetadataForClass(ArrayList, 'ArrayList', ArrayList_init_$Create$, AbstractMutableList, [Collection, KtList, MutableIterable, RandomAccess]);
 initMetadataForClass(HashMap, 'HashMap', HashMap_init_$Create$, AbstractMutableMap, [KtMap]);
-initMetadataForClass(HashMapValues, 'HashMapValues', VOID, AbstractMutableCollection, [MutableIterable, Collection]);
-initMetadataForClass(HashMapEntrySetBase, 'HashMapEntrySetBase', VOID, AbstractMutableSet, [KtSet, MutableIterable, Collection]);
+initMetadataForClass(HashMapValues, 'HashMapValues', VOID, AbstractMutableCollection, [Collection, MutableIterable]);
+initMetadataForClass(HashMapEntrySetBase, 'HashMapEntrySetBase', VOID, AbstractMutableSet, [Collection, KtSet, MutableIterable]);
 initMetadataForClass(HashMapEntrySet, 'HashMapEntrySet', VOID, HashMapEntrySetBase);
 initMetadataForClass(HashMapValuesDefault$iterator$1);
 initMetadataForClass(HashMapValuesDefault, 'HashMapValuesDefault', VOID, AbstractMutableCollection);
-initMetadataForClass(HashSet, 'HashSet', HashSet_init_$Create$, AbstractMutableSet, [KtSet, MutableIterable, Collection]);
+initMetadataForClass(HashSet, 'HashSet', HashSet_init_$Create$, AbstractMutableSet, [Collection, KtSet, MutableIterable]);
 initMetadataForCompanion(Companion_3);
 initMetadataForClass(Itr, 'Itr');
 initMetadataForClass(KeysItr, 'KeysItr', VOID, Itr);
@@ -164,7 +164,7 @@ function containsAllEntries(m) {
 initMetadataForInterface(InternalMap, 'InternalMap');
 initMetadataForClass(InternalHashMap, 'InternalHashMap', InternalHashMap_init_$Create$, VOID, [InternalMap]);
 initMetadataForClass(LinkedHashMap, 'LinkedHashMap', LinkedHashMap_init_$Create$, HashMap, [KtMap]);
-initMetadataForClass(LinkedHashSet, 'LinkedHashSet', LinkedHashSet_init_$Create$, HashSet, [KtSet, MutableIterable, Collection]);
+initMetadataForClass(LinkedHashSet, 'LinkedHashSet', LinkedHashSet_init_$Create$, HashSet, [Collection, KtSet, MutableIterable]);
 initMetadataForClass(Exception, 'Exception', Exception_init_$Create$, Error);
 initMetadataForClass(RuntimeException, 'RuntimeException', RuntimeException_init_$Create$, Exception);
 initMetadataForClass(UnsupportedOperationException, 'UnsupportedOperationException', UnsupportedOperationException_init_$Create$, RuntimeException);
@@ -14540,17 +14540,55 @@ function live($this, game) {
     }
   }
   var best = take(destination, 3);
+  var tmp_3;
+  if (lit === 9) {
+    // Inline function 'kotlin.collections.maxOf' call
+    var iterator = get_indices_0(game.uk().vp_1).g();
+    if (!iterator.h())
+      throw NoSuchElementException_init_$Create$();
+    var i = iterator.i();
+    // Inline function 'kotlin.takeIf' call
+    var this_1 = game.uk().vp_1[i];
+    var tmp_4;
+    if (this_1 >= 0) {
+      tmp_4 = this_1;
+    } else {
+      tmp_4 = null;
+    }
+    var tmp0_elvis_lhs = tmp_4;
+    var maxValue = tmp0_elvis_lhs == null ? ensureNotNull(sure).vp_1[i] : tmp0_elvis_lhs;
+    while (iterator.h()) {
+      var i_0 = iterator.i();
+      // Inline function 'kotlin.takeIf' call
+      var this_2 = game.uk().vp_1[i_0];
+      var tmp_5;
+      if (this_2 >= 0) {
+        tmp_5 = this_2;
+      } else {
+        tmp_5 = null;
+      }
+      var tmp0_elvis_lhs_0 = tmp_5;
+      var v = tmp0_elvis_lhs_0 == null ? ensureNotNull(sure).vp_1[i_0] : tmp0_elvis_lhs_0;
+      if (compareTo(maxValue, v) < 0) {
+        maxValue = v;
+      }
+    }
+    tmp_3 = 539 - maxValue | 0;
+  } else {
+    tmp_3 = 0;
+  }
+  var left = tmp_3;
   // Inline function 'kotlin.collections.map' call
   // Inline function 'kotlin.collections.mapTo' call
   var destination_0 = ArrayList_init_$Create$_0(collectionSizeOrDefault(best, 10));
   var _iterator__ex2g4s_0 = best.g();
   while (_iterator__ex2g4s_0.h()) {
     var item = _iterator__ex2g4s_0.i();
-    var tmp$ret$9 = item.mh_1;
-    destination_0.f(tmp$ret$9);
+    var tmp$ret$16 = item.mh_1;
+    destination_0.f(tmp$ret$16);
   }
-  var tmp_3 = to(destination_0, lit);
-  changed_0($this, 'live', tmp_3, Screen$live$lambda($this, best, lit));
+  var tmp_6 = new Triple(destination_0, lit, left);
+  changed_0($this, 'live', tmp_6, Screen$live$lambda($this, best, lit, left));
 }
 function rooftop_0($this, map) {
   return '' + (map + 1 | 0) + '. ' + get_MAPS().j(map).ab_1;
@@ -15331,7 +15369,7 @@ function Screen$title$lambda_0(this$0, $last) {
     return Unit_instance;
   };
 }
-function Screen$live$lambda(this$0, $best, $lit) {
+function Screen$live$lambda(this$0, $best, $lit, $left) {
   return function () {
     find_0(this$0, 'live-board').innerHTML = '';
     var tmp0 = $best;
@@ -15352,7 +15390,7 @@ function Screen$live$lambda(this$0, $best, $lit) {
       var _iterator__ex2g4s = tmp0.g();
       while (_iterator__ex2g4s.h()) {
         var element = _iterator__ex2g4s.i();
-        if (element.ij() > $lit) {
+        if (element.ij() > $lit || ($lit === 9 && element.ij() === $lit && element.gm() > $left)) {
           count = count + 1 | 0;
           checkCountOverflow(count);
         }
@@ -15373,7 +15411,7 @@ function Screen$live$lambda(this$0, $best, $lit) {
     var rows = toMutableList(destination);
     var tmp_0;
     if ($lit >= 0) {
-      rows.f3(place, new Triple(this$0.ns_1.rl(), $lit, 0));
+      rows.f3(place, new Triple(this$0.ns_1.rl(), $lit, $left));
       tmp_0 = Unit_instance;
     }
     var iterator = rows.g();

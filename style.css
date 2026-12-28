@@ -333,7 +333,7 @@ menu svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--
 @media (max-aspect-ratio: 1/1) and (min-width: 600px) {
   #start { flex-direction: row; }
   #start p { font-size: 3vw; }
-  #redo, [data-phase=ready] #redo { left: 45vw; max-width: 78vw; font-size: 2.8vw; }
+  #redo, [data-phase=ready] #redo { left: 45vw; max-width: 78vw; font-size: 2.8vw; bottom: 2.2vh; }
   #act { right: 14vw; bottom: 10vh; width: 15vw; height: 15vw; }
   #end { justify-content: safe center; gap: 3vw; padding: 2vw 0; }
   #end > .sheet, #end > .sheet:first-child { padding-block: 2.5vw; gap: 1.8vw; }
