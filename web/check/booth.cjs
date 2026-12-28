@@ -131,6 +131,32 @@ const checks = {
     same(await phase(), 'sides', 'a new crew where two teams play')
   },
 
+  async 'a newcomer gets time to read and to think'(open) {
+    const p = await open()
+    const tick = () => answer(p, () => Number(game.dataset.tick))
+    await pad(p, { down: [0] }, 2)
+    await pad(p, {}, 30)
+    await pad(p, { x: -1 }, 20)
+    const from = await tick()
+    await pad(p, {}, 120)
+    const slow = await tick() - from
+    if (slow > 40) throw new Error(`two seconds of standing cost ${slow} ticks`)
+    same(await text(p, 'hint'), 'Stand still, and time slows down', 'the hint')
+    await pad(p, { y: 1 }, 20)
+    if (await tick() - from - slow < 19) throw new Error('a runner who runs is slowed down, too')
+    // Through the warm-up, whatever that leaves dark, to the first card between two turns of the rooftop.
+    await answer(p, () => { skip.click(); step(30) })
+    for (let i = 0; i < 200 && await pad(p, { x: i % 2, y: 1 }, 10) !== 'rewind'; i++);
+    // A thumb that hasn't come to rest doesn't wipe the card away.
+    await pad(p, {}, 20)
+    await pad(p, { x: 1 }, 10)
+    same(await pad(p, {}, 60), 'rewind', 'a second and a half after the turn')
+    // One that has read it does.
+    await pad(p, { x: 1 }, 40)
+    await pad(p, {}, 5)
+    same(await pad(p, { x: 1 }, 5), 'ready', 'after another push')
+  },
+
   async 'a run without a lantern is nothing to beat'(open) {
     const p = await open()
     let phase = await pad(p, { down: [0] }, 2)
@@ -289,6 +315,13 @@ const checks = {
         }, ids)
         if (found) throw new Error(`${where} at ${width}x${height}: ${found}`)
       }
+      // Runners who stand still for long are done, says Start.
+      const through = async (to, phase, look = () => {}) => {
+        for (let i = 0; phase !== to; i++) {
+          phase = await pad(p, phase === 'ready' ? { x: 1 } : phase === 'play' && i % 4 === 3 ? { down: [9] } : {}, 40)
+          await look(phase)
+        }
+      }
       await clear('title', 'play', 'mute', 'before', 'after', 'rooftop')
       // A busy day fills every box there is.
       if (width !== 768) {
@@ -304,16 +337,13 @@ const checks = {
       await pad(p, { x: 1 }, 20)
       await pad(p, null, 120)
       await clear('a runner who stands still', 'done', 'who', 'power', 'act', 'live', 'home', 'mute')
-      for (let phase = await pad(p, { x: 1 }, 30); phase !== 'ready';) phase = await pad(p, null, 40)
+      await through('ready', await pad(p, { x: 1 }, 30))
       await pad(p, null, 40)
       await clear('second turn', 'who', 'power', 'act', 'redo', 'home', 'mute')
       await clear('second turn', 'live', 'redo', 'home', 'mute')
       // The score, on the usual screen and on one that stands upright.
       if (width !== 390 && width !== 768) {
-        for (let phase = 'ready'; phase !== 'end';) {
-          phase = await pad(p, phase === 'ready' ? { x: 1 } : {}, 40)
-          if (phase === 'show') await clear('replay', 'moment', 'live', 'skip', 'home', 'mute')
-        }
+        await through('end', 'ready', (phase) => phase === 'show' && clear('replay', 'moment', 'live', 'skip', 'home', 'mute'))
         await clear('score', 'code', 'photo', 'score', 'again', 'others', 'film', 'mute', 'home')
         await clear('score', 'take', 'mute', 'home', 'verdict')
         // The card itself, too, with the longest names a team may have.

@@ -140,6 +140,8 @@ class Screen(private val app: App) {
         root.classList.toggle("kept", app.place == App.Place.KEEP)
         root.dataset["with"] = app.input.kind.name.lowercase()
         val f = app.frame
+        // For whoever plays the page from outside: the browser test and the film.
+        root.dataset["tick"] = "${f.tick}"
         root.classList.toggle("warm", game?.warmUp == true)
         root.classList.toggle("first", game?.warmUp == true && game.me == 0)
         root.classList.toggle("slow", game?.slow == true)
@@ -149,7 +151,7 @@ class Screen(private val app: App) {
             Input.Kind.TOUCH -> null
         }
         stage.draw(f, if (game?.over == true) -1 else game?.me ?: -1, time, game?.takeIf { it.me >= 0 }, key,
-            names = game?.phase == Game.Phase.SHOW || app.place == App.Place.WATCH, earlier = game?.takeIf { it.slow }?.earlier, part = game?.part ?: 1.0, moment = game?.moment)
+            names = game?.phase == Game.Phase.SHOW || app.place == App.Place.WATCH, earlier = game?.takeIf { it.slow || it.calm }?.earlier, part = game?.part ?: 1.0, moment = game?.moment)
         telling(game)
         find("mute").classList.toggle("off", app.sound.muted)
         // Browsers don't take a gamepad for somebody who wants sound.
@@ -182,7 +184,7 @@ class Screen(private val app: App) {
         val won = f.asleep && game?.warmUp != true
         val left = TURN_TICKS - if (won) f.takenAt.max() else f.tick
         say("clock", if (won) seconds(left - 1) else (ceil(left * 10.0 / TICKS_PER_SECOND) / 10).asDynamic().toFixed(1) as String)
-        find("clock").className = if (won) "won" else if (game?.hurry == true) "fast" else if (left > 3 * TICKS_PER_SECOND) "" else if (left > TICKS_PER_SECOND) "late" else "last"
+        find("clock").className = if (won) "won" else if (game?.hurry == true) "fast" else if (game?.calm == true) "calm" else if (left > 3 * TICKS_PER_SECOND) "" else if (left > TICKS_PER_SECOND) "late" else "last"
         // Lit lanterns first, in the order they were lit.
         val by = f.takenAt.indices.filter { f.takenAt[it] >= 0 }.sortedBy { f.takenAt[it] }.map { f.takenBy[it] }
         val goal = if (game == null) null else app.target
@@ -237,6 +239,7 @@ class Screen(private val app: App) {
                 game.news.dummy -> "But $me’s dummy made an owl look at ${names(game.news.lost)}."
                 game.news.lost.isNotEmpty() -> "But this time an owl saw ${names(game.news.lost)}."
                 game.news.again.isNotEmpty() -> "${names(game.news.again)} got a little further. Then an owl saw them after all."
+                game.news.lullaby -> "All nine are lit, so the owls fell asleep. ${names(game.news.saved)} ${if (game.news.saved.size == 1) "is" else "are"} safe!"
                 game.news.saved.isNotEmpty() -> "You saved ${names(game.news.saved)} from the owl!"
                 game.news.idle -> "$me lit nothing this time. Take the turn again?".takeIf { game.mayRedo } ?: "$me will do that again beside you."
                 game.lastWord -> "Redo this last turn, or watch all five at once."
@@ -295,7 +298,9 @@ class Screen(private val app: App) {
             })
         }
         find("hint").classList.toggle("nudge", game.nudge > 0)
-        say("hint", if (game.phase != Game.Phase.READY) "" else if (game.me > 0 || !game.warmUp) "Move to start the clock" else when (app.input.kind) {
+        say("hint", if (game.phase != Game.Phase.READY) (if (game.calm && !game.mayFinish) "Stand still, and time slows down" else "")
+            else if (game.me == 0 && !game.learning) "Full speed now. Move to start"
+            else if (game.me > 0 || !game.warmUp) "Move to start the clock" else when (app.input.kind) {
             Input.Kind.KEYS -> "Run with the arrow keys"
             Input.Kind.PAD -> "Run with the stick"
             Input.Kind.TOUCH -> "Drag your left thumb to run"

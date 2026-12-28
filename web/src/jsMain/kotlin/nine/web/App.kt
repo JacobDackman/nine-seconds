@@ -66,6 +66,9 @@ class App {
     /** Whoever is here has played to the end, so they need no warm-up and keep their name. Leaving for the title ends that: the next at the controls may be somebody else. */
     private var known = false
 
+    /** They have lit all nine once. Until then the clock gives them time to think. */
+    private var skilled = false
+
     /** What the game being played has to beat. */
     var target: Entry? = null
         private set
@@ -127,14 +130,14 @@ class App {
         place = Place.GAME
         if (known) begin() else {
             crew = Random.nextInt(Crews.COUNT)
-            game = Game(null, 0, 0, input, sound)
+            game = Game(null, 0, 0, input, sound, learning = true)
         }
     }
 
     /** From the warm-up to the rooftop itself. */
     fun begin() {
         target = guest?.takeIf { it.replay.map == map } ?: board.best(map).firstOrNull()
-        game = Game(map, crew, if (booth.versus) side else 0, input, sound, fresh = !known)
+        game = Game(map, crew, if (booth.versus) side else 0, input, sound, fresh = !known, learning = !skilled)
     }
 
     /** There are more rooftops. */
@@ -168,6 +171,7 @@ class App {
         // Whoever chose a rooftop and then left before the end may still want it.
         if (gone || known) map = guest?.replay?.map ?: rooftop()
         known = false
+        skilled = false
         day = Board.today()
     }
 
@@ -237,7 +241,7 @@ class App {
             }
             // On somebody's own phone nothing is in a hurry.
             Place.KEEP -> {}
-            Place.GAME -> repeat(if (game!!.hurry) HURRY else 1) { gameTick() }
+            Place.GAME -> repeat(game!!.pace) { gameTick() }
             Place.END -> {
                 pause++
                 if (deserted(END_SECONDS)) return home(alone = true)
@@ -266,6 +270,7 @@ class App {
             result = board.add(g.replay, booth.cause(g.replay.side))
             resultAge = 0
             known = true
+            if (result!!.lights == LIGHTS) skilled = true
         } else if (g.phase == Game.Phase.END) {
             resultAge = 0
             sound.end(result!!.lights)
@@ -365,8 +370,5 @@ class App {
         const val BUILD_SPEED = 3
         const val PATIENCE_TICKS = 4 * TICKS_PER_SECOND
         const val CALM_TICKS = 3 * TICKS_PER_SECOND / 4
-
-        /** Ticks for one while a runner has nothing left to do. */
-        const val HURRY = 4
     }
 }

@@ -15,13 +15,14 @@ Made for *Sky's the Limit 2026* by Cloud9 and JetBrains, category Event Mini Gam
 
 ## Why a booth would want it
 
-- **A minute and a half of play, plus the planning.** That is what the warm-up, five turns and the replay take. The clock
+- **About two minutes of play, plus the planning.** That is what the warm-up, five turns and the replay take. The clock
   waits while a crew talks; after a minute and a half without a touch the page asks whether they are still there, and
   then goes back to the title. One person can play all five runners, or five friends take one each.
 - **The next crew starts fresh.** *New crew* on the score, or leaving for the title, brings another name, the warm-up and
   the first rooftop.
 - **It teaches by playing.** A warm-up of two short turns shows the rewind and the button on a tiny roof. Every new crew
-  then begins on the gentlest rooftop.
+  then begins on the gentlest rooftop. Until they have lit all nine once, time slows down whenever their runner stands
+  still. A run still has nine seconds, only longer ones.
 - **The title plays by itself.** Whoever walks past sees a run being built up from one runner to five.
 - **People take it home.** The score screen has a QR code, and the code holds the run itself, every step of it. Scan it,
   and your own phone plays the run, draws it as a picture made of light, and films it as a short clip to post. Then it

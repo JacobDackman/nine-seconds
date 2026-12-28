@@ -17,7 +17,7 @@ fun Moment.told(): String {
     val hero = Runner.entries[who]
     if (kind == Moment.Kind.LAST) return if (ninth) "${hero.label} lit the ninth with ${seconds(TURN_TICKS - 1 - tick)}\u00a0s left" else "${hero.label} lit lantern number $lit"
     val them = names(helped.map { Runner.entries[it].label })
-    return if (kind == Moment.Kind.RESCUE) "${hero.label} saved $them from the owl" else when (hero) {
+    return if (kind == Moment.Kind.RESCUE) (if (lullaby) "${hero.label} lit the ninth and saved $them" else "${hero.label} saved $them from the owl") else when (hero) {
         Runner.BRICK -> "Brick held the gate for $them"
         Runner.SPAN -> "Span’s bridge carried $them"
         Runner.MIST -> "Mist’s fog hid $them"

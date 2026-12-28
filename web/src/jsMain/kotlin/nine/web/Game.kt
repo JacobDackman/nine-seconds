@@ -2,8 +2,13 @@ package nine.web
 
 import nine.*
 
-/** One go at a rooftop, from the first runner to the replay everybody watches. With no [mapNumber] it is the warm-up. [fresh] if it is the crew's first. */
-class Game(private val mapNumber: Int?, private val crew: Int, private val side: Int, private val input: Input, private val sound: Sound, val fresh: Boolean = false) {
+/**
+ * One go at a rooftop, from the first runner to the replay everybody watches. With no [mapNumber] it is the warm-up.
+ * [fresh] if it is the crew's first. A crew that is still [learning] gets time: to read what the cards say, and to think
+ * while its runner stands.
+ */
+class Game(private val mapNumber: Int?, private val crew: Int, private val side: Int, private val input: Input, private val sound: Sound,
+           val fresh: Boolean = false, val learning: Boolean = false) {
     enum class Phase { READY, PLAY, REWIND, SHOW, END }
 
     var phase = Phase.READY
@@ -87,16 +92,28 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
     val telling get() = phase == Phase.SHOW && moment?.let { frame.tick >= it.tick } == true
     private var step = 0
 
+    /** Ticks for one. A newcomer who hasn't asked for it still wants to see what happens. */
+    val pace get() = if (!hurry) 1 else if (learning && !done) 2 else 4
+
+    /** Whoever is learning stands and thinks, so time slows down. Nine seconds stay nine seconds: these are only longer ones. */
+    val calm: Boolean
+        get() {
+            if (phase != Phase.PLAY || !learning || hurry || spare > 0 || frame.asleep) return false
+            val b = frame.runners.last()
+            // Without a match there is less to think about.
+            return b.leap == 0 && still in CALM_AFTER..if (b.matches > 0) Int.MAX_VALUE else 2 * PONDER_TICKS
+        }
+
     /** While time is slow, runners are on their way from the frame before: this far, from 0 to 1. */
-    val part get() = if (slow) (step + 1.0) / SLOW else 1.0
+    val part get() = if (slow || calm) (step + 1.0) / SLOW else 1.0
     val earlier get() = reel.earlier
     private var lingered = 0
 
     /** Whoever plays has said that this runner is done. Any move takes it back. */
     private var done = false
 
-    /** An owl is looking at somebody, or has just caught them. */
-    private val tense get() = frame.runners.any { if (it.caughtAt < 0) it.seen > 0 else frame.tick - it.caughtAt < CAUGHT_TICKS }
+    /** An owl is looking at somebody, or has just caught them. Once all nine are lit the owls sleep. */
+    private val tense get() = !frame.asleep && frame.runners.any { if (it.caughtAt < 0) it.seen > 0 else frame.tick - it.caughtAt < CAUGHT_TICKS }
 
     /** The runner stands still with a match or a power left. Only the player knows whether that is a plan. */
     val mayFinish get() = phase == Phase.PLAY && !warmUp && !done && !hurry && !tense && still > PONDER_TICKS
@@ -133,14 +150,22 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
                 still = 0
                 play()
             } else if (input.pressed) nudge = NUDGE_TICKS
-            Phase.PLAY -> play()
+            Phase.PLAY -> if (calm && input.way == 0 && !input.button) {
+                step = (step + 1) % SLOW
+                if (step == 0) play() else still++
+            } else {
+                step = SLOW - 1
+                play()
+            }
             Phase.REWIND -> {
                 // Slow at both ends, fast in between.
-                val t = minOf(1.0, since.toDouble() / REWIND_TICKS)
+                val rewind = if (learning) LEARNERS_REWIND_TICKS else REWIND_TICKS
+                val t = minOf(1.0, since.toDouble() / rewind)
                 if (!over) reel.windTo((length * (1 - t * t * (3 - 2 * t))).toInt())
                 val read = if (lastWord) LAST_WORD_TICKS else if (news.out) READ_TICKS + MORE_TICKS else if (me > 1 && !news.any) SHORT_TICKS else READ_TICKS
-                if (eager && since > REWIND_TICKS / 3) hasty = true
-                if ((since >= read || (hasty && since > REWIND_TICKS)) && held == 0) next()
+                // A thumb that is still on its way from the last turn is no sign that a newcomer has read the card.
+                if (eager && since > if (learning) rewind + SETTLE else rewind / 3) hasty = true
+                if ((since >= (if (learning && !lastWord) 2 * read else read) || (hasty && since > rewind)) && held == 0) next()
             }
             Phase.SHOW -> if (reel.over) {
                 if (++lingered > LINGER) enter(Phase.END)
@@ -241,6 +266,7 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
 
     private companion object {
         const val REWIND_TICKS = TICKS_PER_SECOND
+        const val LEARNERS_REWIND_TICKS = 3 * TICKS_PER_SECOND / 2
 
         /** Long enough to read what comes next. */
         const val READ_TICKS = 5 * TICKS_PER_SECOND / 2
@@ -259,10 +285,12 @@ class Game(private val mapNumber: Int?, private val crew: Int, private val side:
         const val ANEW_TICKS = 2 * TICKS_PER_SECOND
         const val HOLD_TICKS = 3 * TICKS_PER_SECOND / 4
 
-        /** How many times slower the replay gets, and for which ticks around its moment. */
+        /** How many times slower time gets, in the replay for the ticks around its moment. */
         const val SLOW = 4
         const val SLOW_BEFORE = 34
         const val SLOW_AFTER = 8
+        /** Standing still for so long is no turn on the way any more. */
+        const val CALM_AFTER = 8
         const val STILL_TICKS = 2 * TICKS_PER_SECOND / 3
 
         /** Standing still for so long looks like being done. */
@@ -285,6 +313,9 @@ class News(private val before: Frame? = null, private val now: Frame? = null, va
     /** Whoever just ran lit nothing and used nothing. */
     val idle = now != null && now.runners.last().let { it.matches == MATCHES && it.usesLeft == Runner.entries[it.who].uses }
     val saved = changed(caught = false)
+
+    /** It was the ninth lantern that saved them: then the owls fall asleep. */
+    val lullaby = saved.isNotEmpty() && now!!.asleep && before!!.runners.all { Runner.entries[it.who].label !in saved || it.caughtAt >= now.takenAt.max() }
 
     /** Whoever is caught now and wasn't before, or is caught sooner. */
     val lost = changed(caught = true) + sooner()

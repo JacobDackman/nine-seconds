@@ -1,7 +1,8 @@
 # What the AI players wrote
 
 These are the full reports of the fourth, fifth and sixth pair, as they wrote them, wrong guesses included. The numbers in them name
-screenshots that aren't kept here. The first three pairs' reports were read and acted on but not kept; what they changed is in
+screenshots that aren't kept here. Pair 5's phone player graded, too, but the diary as it was kept doesn't have the grades: they are only in the table in
+WORKFLOW.md. The first three pairs' reports were read and acted on but not kept; what they changed is in
 [WORKFLOW.md](../../WORKFLOW.md).
 
 What came of pair 4's list:

@@ -6,7 +6,8 @@ game.
 **In short**
 
 - Every test was green when a person played the first version and didn't understand it. The captions went, and a warm-up
-  that teaches by playing came in.
+  that teaches by playing came in. When the same person played again, it was too quick for them. Twelve AI players hadn't
+  noticed, because their clock stood still while they thought. Now it slows down for newcomers.
 - The solver said that two runners are never needed. An auditor saw that one of them never pressed his button in any
   winning run. The solver had a bug; three rooftops were redrawn.
 - The fifth pair of AI players lost matches to a rule we had only explained. The rule changed, and five of the nine
@@ -113,8 +114,17 @@ explanation was clear.
 
 The captions went. The title now plays the idea: one runner, then two, then five, all in the same nine seconds. A
 warm-up comes first: two short turns on a tiny roof, with lanterns on both sides of a gap that one runner can't manage. Time winds back,
-and the second runner crosses while the first does it all again. The person hasn't been told a word about the new
-version, so that they can test it honestly.
+and the second runner crosses while the first does it all again.
+
+The person wasn't told a word about the new version, so that they could test it honestly. When they did, they had
+understood the lanterns and the bridge, and not much beyond that. It was too quick, they said, and a newcomer needs a longer
+clock to figure the game out.
+
+They were right again, and the reason was in the code. The card between two turns could be gone after one second,
+because a thumb still moving from the last turn counted as *I have read it*. And the clock ran on while somebody only
+stood there and looked. Now, until a crew has lit all nine once, time runs at a quarter of its speed while their runner
+stands still, the cards stay twice as long, and a restless thumb doesn't wipe them away. Nine seconds are still nine
+seconds, so no rule changed, and no winning run had to be found again. The person hasn't tried that version yet.
 
 ## 4. Players who know nothing
 
@@ -159,7 +169,7 @@ The whole diaries of pairs 4 to 6, wrong guesses and all, are in [docs/players](
 
 **What this can't tell.** The game's clock stood still while the AI players were thinking, because they are slower than
 people. So they say whether the game is clear, and nothing about whether nine seconds feel too short. Only people can
-say that. Grades by AI players also run friendly, so the lists mattered more than the numbers.
+say that, and one did (section 3). Grades by AI players also run friendly, so the lists mattered more than the numbers.
 
 ## 5. The bug that everybody missed
 
@@ -192,6 +202,11 @@ Every auditor after that got the repaired game, this test included, and asked wh
 The fifth also pointed out that the replay kept its best trick, slow motion, for crews that light all nine, which most
 don't. So now the game looks for something worth seeing in every run. It plays the run again with one runner's button
 dead and sees which lanterns stay dark: that is how it knows that Span's bridge carried Bolt.
+
+The eighth looked at the film the way a judge does, and saw a rescue that looked like magic: a runner lit a lantern far
+away, and somebody else was safe from an owl. The reason is a rule that nothing on the screen had ever mentioned: once
+all nine are lit, the owls fall asleep. Now the card says so. Filming that scene again showed one more fault: when an owl
+was looking at somebody at that very moment, the game forgot to hurry on.
 
 The third auditor also found sentences in these documents that weren't true. They are corrected.
 

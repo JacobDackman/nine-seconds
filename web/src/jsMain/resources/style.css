@@ -29,6 +29,7 @@ ol { list-style: none; padding: 0; display: flex; }
 #lights li.goal { outline: calc(var(--u) * .3) solid var(--paper); outline-offset: calc(var(--u) * .1); }
 #target { font-size: calc(var(--u) * 1.4); font-weight: 800; line-height: 1.1; padding-top: calc(var(--u) * .5); }
 #clock.fast { color: #bfe9ff; }
+#clock.calm { color: #c8f5c4; }
 #clock.won { color: var(--glow); }
 #call p, #call h2, #power, #detail, #take p { text-wrap: balance; }
 #clock.fast::after { content: "»"; }
