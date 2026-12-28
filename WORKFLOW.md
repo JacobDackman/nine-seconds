@@ -3,6 +3,18 @@
 One AI agent, one IDE without a window, one person who tells the truth, and a row of players who had never seen the
 game.
 
+**In short**
+
+- Every test was green when a person played the first version and didn't understand it. The captions went, and a warm-up
+  that teaches by playing came in.
+- The solver said that two runners are never needed. An auditor saw that one of them never pressed his button in any
+  winning run. The solver had a bug; three rooftops were redrawn.
+- The fifth pair of AI players lost matches to a rule we had only explained. The rule changed, and five of the nine
+  winning runs had to be found again.
+- An auditor with nothing but a gamepad froze the page at the score. A test now plays the built page the way a booth does.
+- IntelliJ IDEA gave a second opinion on finished code: leftovers, callers, safe renames. It can be out of date, and
+  section 1 says how to notice.
+
 | Who | What they did |
 |---|---|
 | **Claude Code** (Claude Opus 5.6) | Idea, rules, code, drawings, music, rooftops, tests |
@@ -164,37 +176,24 @@ in the brackets, so `tick` never moved and the loop never ended. A visitor who s
 before anything else got the same frozen page.
 
 As far as we can tell, everybody before had pressed a key or tapped something first. The compiler and the IDE had
-nothing to say, since the line is legal and does what the language promises. The tests cover the rules, and the rules
-were fine. A gamepad at a booth is the one place where nobody ever touches the keyboard, and it is the place this game
-is made for.
+nothing to say, since the line is legal, and the tests cover the rules, which were fine. The fix is one line. What we
+were missing was a test at the right place: [`web/check/booth.cjs`](web/check/booth.cjs) opens the built page in a real
+browser and plays from the title to the finished clip with a gamepad alone. On the old page it reports *the page hangs*.
 
-The fix is one line. What we were missing was a test at the right place: [`web/check/booth.cjs`](web/check/booth.cjs)
-opens the built page in a real browser and plays from the title to the finished clip with a gamepad alone, taps the
-clip first on a scanned phone, and opens all nine winning runs from their links. On the old page it reports *the page hangs*.
+Every auditor after that got the repaired game, this test included, and asked what it does *not* look at:
 
-Then a fourth auditor got the repaired game, this test included, and asked what it does *not* look at. The board was one
-thing: when the staff entered the teams of the next match, every lantern lit for the last one moved over to the new
-names. That was the main selling point, broken since the hour it was made, and no test had ever changed the teams. The
-test now does. It also shuts the network off, leaves the staff panel open, walks away during the replay, and looks on
-seven screens, from a phone to an upright wall, for anything that lies on top of something else. That last check found
-two more overlaps on the spot.
+| Auditor | What they did | What broke | What the test does now |
+|---|---|---|---|
+| Fourth | Entered the teams of the next match | Every lantern lit for the last match moved over to the new names | Changes the teams, shuts the network off, leaves the staff panel open |
+| Fifth | Played as one crew, then as the next | The second crew got the first one's name and no warm-up | Plays two crews in a row |
+| Sixth | Took "the clock waits while they talk" at its word, and talked | After 45 seconds the game threw the crew out, plan and all | Sits there for two minutes |
+| Seventh | Asked what a runner does who is finished early, and looked at a tall touch screen | A runner who was done but had a match left waited out the clock, and that screen had no board | Ends a turn early, and looks on ten screens for anything that lies on top of something else |
 
-A fifth auditor did what a queue does: played as one crew, and then as the next. The second crew was greeted with the
-first one's name and got no warm-up. We had tested a game from start to finish many times, but never what comes after
-it. The same auditor pointed out that the replay kept its best trick, slow motion, for crews that light all nine, which
-most don't. So now the game looks for something worth seeing in every run. It plays the run again with one runner's
-button dead and sees which lanterns stay dark: that is how it knows that Span's bridge carried Bolt. The first version
-of that crashed for crews whose best moment was somebody's last lantern, because it tried to list the helpers of a
-runner who had none. The compiler was content. Playing a few bad runs in a browser found it.
+The fifth also pointed out that the replay kept its best trick, slow motion, for crews that light all nine, which most
+don't. So now the game looks for something worth seeing in every run. It plays the run again with one runner's button
+dead and sees which lanterns stay dark: that is how it knows that Span's bridge carried Bolt.
 
-A sixth auditor took the sentence "the clock waits while they talk" at its word, and talked. After 45 seconds the game
-threw the crew out, plan and all. That limit was ours, meant for people who had walked away, and it counted from the
-start of the turn and not from the last touch. Every test we had was in a hurry. Now one of them sits there for two
-minutes, and another looks at the score card itself at every size, because at full HD with two teams it had
-grown past the edge of the screen while each thing on it was in its place.
-
-The third auditor also found sentences in these documents that weren't true, one of them about gamepads. They are
-corrected.
+The third auditor also found sentences in these documents that weren't true. They are corrected.
 
 ## 6. What we would do again
 

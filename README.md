@@ -32,9 +32,10 @@ Made for *Sky's the Limit 2026* by Cloud9 and JetBrains, category Event Mini Gam
   of each crew on each rooftop counts, so many fans beat one who never stops. The board shows who is ahead, every run stays with the team it was played for when the next match begins, and
   the picture says whom a crew played for: *Spicy Marmots for Comets*. Without teams it can carry the name of the
   event.
-- **Visitors need nothing but a gamepad.** Stick and any button to play, Start to skip or go on, Back to leave. The staff
+- **Visitors need nothing but a gamepad.** Stick and any button to play, Start to go on or to end a turn early, Back to leave. The staff
   clicks once after opening the page, because browsers give no sound to a gamepad, and the page asks for it.
-- **It fits the screen that is there**, wide or upright, up on a wall or in a hand.
+- **It fits the screen that is there**, wide or upright, up on a wall or in a hand. On an upright one the board stands below the rooftop, and
+  the crew that plays climbs it turn by turn.
 
 On the title, booth staff press `F2` or hold the logo for a second. There they pin a rooftop or have another one every
 day, name the board, set up the two teams, save all runs as a table, or empty the
