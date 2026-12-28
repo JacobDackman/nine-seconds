@@ -44,8 +44,8 @@ IDE says what is left over. At 18:04 on the first day it answered with a list, a
 ```
 
 Later it showed who calls a function before its name was changed, and changed the name in all places at once. It was
-asked at the end of a stretch of work and not after every line, 56 calls in all, the last ones on the finished code. Its
-only two real warnings there are wrong: it says that two variables never change, and a line right below changes them. The
+asked at the end of a stretch of work and not after every line, 56 calls in all, the last ones on the finished code. Hints
+aside, its last two warnings are wrong: it says that two variables never change, and the line below changes them. The
 calls are in [docs/intellij-calls.jsonl](docs/intellij-calls.jsonl), the failed ones too. (Answers in the first part
 of that log are cut after 600 characters. Later ones are whole.) The project opens in IntelliJ with its run
 configurations, which are in `.idea`.
