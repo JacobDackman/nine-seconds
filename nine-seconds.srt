@@ -27,97 +27,97 @@ So time winds back.
 Now you're Span, and Brick does it all again, beside you.
 
 8
-00:00:20,670 --> 00:00:23,443
+00:00:20,750 --> 00:00:23,523
 Span lays a bridge, and the two of you light all four.
 
 9
-00:00:25,483 --> 00:00:27,960
+00:00:25,649 --> 00:00:28,126
 On a real rooftop, there are five of you.
 
 10
-00:00:27,960 --> 00:00:30,859
+00:00:28,126 --> 00:00:31,026
 Brick opens a gate for everyone who comes after.
 
 11
-00:00:31,113 --> 00:00:33,043
+00:00:31,279 --> 00:00:33,210
 Then Span, Bolt, Mist, and Jig.
 
 12
-00:00:33,043 --> 00:00:37,712
+00:00:33,210 --> 00:00:37,879
 Each has one power, and with every turn, the band gets one more instrument.
 
 13
-00:00:39,150 --> 00:00:41,548
+00:00:39,416 --> 00:00:42,036
 If an owl sees you, your lanterns go out.
 
 14
-00:00:41,548 --> 00:00:43,772
+00:00:47,116 --> 00:00:49,118
 But a later runner can still save you.
 
 15
-00:00:48,549 --> 00:00:52,176
+00:00:52,649 --> 00:00:56,276
 And after the last turn, everybody watches all five at once.
 
 16
-00:00:59,750 --> 00:01:03,143
+00:01:04,283 --> 00:01:07,676
 Then comes a code. It holds the run itself, every step of it.
 
 17
-00:01:03,983 --> 00:01:06,387
+00:01:08,516 --> 00:01:10,920
 Scan it, and your own phone plays it back,
 
 18
-00:01:06,387 --> 00:01:09,935
+00:01:10,920 --> 00:01:14,468
 draws it as a picture made of light, and films a clip to post.
 
 19
-00:01:10,133 --> 00:01:12,338
+00:01:14,666 --> 00:01:16,871
 Then it dares your friends to beat it.
 
 20
-00:01:12,338 --> 00:01:14,079
+00:01:16,871 --> 00:01:18,612
 No app, no account, no server.
 
 21
-00:01:14,549 --> 00:01:16,348
+00:01:19,083 --> 00:01:20,881
 Not every crew lights all nine.
 
 22
-00:01:16,348 --> 00:01:20,641
+00:01:20,881 --> 00:01:25,174
 So the game finds the best thing they did together, and slows down for it.
 
 23
-00:01:23,716 --> 00:01:26,894
+00:01:28,583 --> 00:01:31,760
 Then the next crew steps up, picks a side, and starts fresh.
 
 24
-00:01:28,049 --> 00:01:33,053
+00:01:32,916 --> 00:01:37,920
 While two teams play on the main stage, their fans light lanterns for them here.
 
 25
-00:01:33,053 --> 00:01:34,805
+00:01:37,920 --> 00:01:39,671
 All day, even without Wi-Fi.
 
 26
-00:01:37,350 --> 00:01:43,373
+00:01:42,216 --> 00:01:48,239
 Claude, an AI agent, wrote it in Kotlin, with IntelliJ IDEA as its second opinion.
 
 27
-00:01:43,819 --> 00:01:48,491
+00:01:48,686 --> 00:01:53,358
 A solver plays every rooftop thousands of times, to prove that it can be won.
 
 28
-00:01:48,569 --> 00:01:50,601
+00:01:53,436 --> 00:01:55,468
 The first version passed every test.
 
 29
-00:01:50,601 --> 00:01:53,424
+00:01:55,468 --> 00:01:58,290
 Then a person played it, and didn't understand it.
 
 30
-00:01:53,719 --> 00:01:58,062
+00:01:58,586 --> 00:02:02,929
 So the explanations came out, and a warm-up went in, that you learn by playing.
 
 31
-00:01:58,659 --> 00:02:01,461
+00:02:03,526 --> 00:02:06,327
 Nine seconds. Five of you. Can your crew beat it?
