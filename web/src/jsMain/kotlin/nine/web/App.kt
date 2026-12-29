@@ -66,8 +66,11 @@ class App {
     /** Whoever is here has played to the end, so they need no warm-up and keep their name. Leaving for the title ends that: the next at the controls may be somebody else. */
     private var known = false
 
-    /** They have lit all nine once. Until then the clock gives them time to think. */
+    /** They have lit all nine without a line. Until then the clock gives them time to think, and the roof shows them places to go to. */
     private var skilled = false
+
+    /** Rooftops where they have lit all nine along the lines. There they find their own way now. */
+    private val led = mutableSetOf<Int>()
 
     /** What the game being played has to beat. */
     var target: Entry? = null
@@ -137,7 +140,7 @@ class App {
     /** From the warm-up to the rooftop itself. */
     fun begin() {
         target = guest?.takeIf { it.replay.map == map } ?: board.best(map).firstOrNull()
-        game = Game(map, crew, if (booth.versus) side else 0, input, sound, fresh = !known, learning = !skilled)
+        game = Game(map, crew, if (booth.versus) side else 0, input, sound, fresh = !known, learning = !skilled, help = if (skilled) Help.NONE else if (Guide.leads(map) && map !in led) Help.LINES else Help.PLACES)
     }
 
     /** There are more rooftops. */
@@ -172,6 +175,7 @@ class App {
         if (gone || known) map = guest?.replay?.map ?: rooftop()
         known = false
         skilled = false
+        led.clear()
         day = Board.today()
     }
 
@@ -202,7 +206,7 @@ class App {
             place == Place.END -> if (shouldGoOn) goOn() else play()
             place != Place.GAME || g == null -> play()
             g.warmUp -> begin()
-            g.lastWord -> g.go()
+            g.lastWord || g.reading -> g.go()
             g.mayFinish -> g.finish()
             else -> g.skip()
         }
@@ -270,7 +274,7 @@ class App {
             result = board.add(g.replay, booth.cause(g.replay.side))
             resultAge = 0
             known = true
-            if (result!!.lights == LIGHTS) skilled = true
+            if (result!!.lights == LIGHTS) if (g.help == Help.LINES) led += map else skilled = true
         } else if (g.phase == Game.Phase.END) {
             resultAge = 0
             sound.end(result!!.lights)

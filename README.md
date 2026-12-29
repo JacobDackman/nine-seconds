@@ -21,8 +21,10 @@ Made for *Sky's the Limit 2026* by Cloud9 and JetBrains, category Event Mini Gam
 - **The next crew starts fresh.** *New crew* on the score, or leaving for the title, brings another name, the warm-up and
   the first rooftop.
 - **It teaches by playing.** A warm-up of two short turns shows the rewind and the button on a tiny roof. Every new crew
-  then begins on the gentlest rooftop. Until they have lit all nine once, time slows down whenever their runner stands
-  still. A run still has nine seconds, only longer ones.
+  then begins on the gentlest rooftop, where every turn draws its own next step on the roof. On the second one the line shows
+  before the start and whenever somebody stops to think. After that only the places are marked, and whoever has lit all nine
+  without a line plays without any help. Until then the clock slows down or waits while a runner stands still. A run still has
+  nine seconds, only longer ones.
 - **The title plays by itself.** Whoever walks past sees a run being built up from one runner to five.
 - **People take it home.** The score screen has a QR code, and the code holds the run itself, every step of it. Scan it,
   and your own phone plays the run, draws it as a picture made of light, and films it as a short clip to post. Then it

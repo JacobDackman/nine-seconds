@@ -63,7 +63,8 @@ ol { list-style: none; padding: 0; display: flex; }
 
 #call { position: fixed; left: 50%; top: 40%; translate: -50% -50%; min-height: 0; gap: calc(var(--u) * .8); padding: calc(var(--u) * 1.8) calc(var(--u) * 4); text-align: center; }
 #call { pointer-events: none; }
-#go { pointer-events: auto; font-size: calc(var(--u) * 2) !important; }
+#go { pointer-events: auto; font-size: calc(var(--u) * 2.8) !important; padding: calc(var(--u) * .8) calc(var(--u) * 2.4) !important; }
+#go[data-key]:not([data-key=""])::after { content: attr(data-key); margin-left: .6em; padding: .15em .5em; border-radius: calc(var(--u) * .8); background: var(--ink); color: var(--paper); font: 800 .6em/1 Figtree; vertical-align: .15em; }
 #call-next { font-size: calc(var(--u) * 5); }
 #call-news { font-size: calc(var(--u) * 2.4); font-weight: 800; }
 #call-pass:empty { display: none; }

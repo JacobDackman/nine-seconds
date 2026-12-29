@@ -18,7 +18,12 @@ class Clip private constructor(private val poster: Poster, private val lights: I
     private var began = -1.0
     private var drawn = -1.0
     private var tick = 0
+    private var started = false
     private var over = false
+
+    /** This browser said that it can film, and then it couldn't. */
+    var failed = false
+        private set
 
     /** From 0 to 1. */
     var progress = 0.0
@@ -36,12 +41,29 @@ class Clip private constructor(private val poster: Poster, private val lights: I
         recorder.ondataavailable = { e: dynamic -> parts.push(e.data) }
         recorder.onstop = {
             for (t in film.getTracks()) t.stop()
-            if (progress >= 1) done(js("(p, t) => new Blob(p, { type: t })")(parts, type.substringBefore(';')) as Blob)
+            val film = js("(p, t) => new Blob(p, { type: t })")(parts, type.substringBefore(';')) as Blob
+            // It may also stop by itself, or bring nothing.
+            if (progress >= 1 && film.size.toDouble() > 0) done(film) else if (progress >= 1 || !over) fail()
         }
+        recorder.onerror = { _: dynamic -> fail() }
     }
 
     /** Draws what is due at [time], in seconds, and tells whether anything was. */
-    fun show(time: Double): Boolean {
+    fun show(time: Double): Boolean = try {
+        step(time)
+    } catch (_: Throwable) {
+        fail()
+        false
+    }
+
+    /** Not in this format, then. */
+    private fun fail() {
+        failed = true
+        over = true
+        broken += type
+    }
+
+    private fun step(time: Double): Boolean {
         if (over) return false
         // After a pause, such as a page in the background, it goes on where it was.
         if (drawn < 0) began = time + LEAD else if (time - drawn > MOST_WAIT) began += time - drawn - 1.0 / FRAMES
@@ -51,7 +73,10 @@ class Clip private constructor(private val poster: Poster, private val lights: I
             drawn = time
             return false
         }
-        if (recorder.state == "inactive") recorder.start()
+        if (!started) {
+            started = true
+            recorder.start()
+        }
         drawn = time
         val now = ((time - began) * TICKS_PER_SECOND).toInt()
         while (tick < poster.length && tick < now) {
@@ -74,7 +99,11 @@ class Clip private constructor(private val poster: Poster, private val lights: I
     fun stop() {
         if (over) return
         over = true
-        if (recorder.state != "inactive") recorder.stop()
+        try {
+            if (recorder.state != "inactive") recorder.stop()
+        } catch (_: Throwable) {
+            fail()
+        }
     }
 
     companion object {
@@ -91,9 +120,12 @@ class Clip private constructor(private val poster: Poster, private val lights: I
         /** What phones and networks take first. */
         private val TYPES = listOf("video/mp4;codecs=avc1.42E01F,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm", "video/mp4")
 
-        private val type = TYPES.firstOrNull { t ->
+        /** Those this browser takes, and then can't make. */
+        private val broken = mutableSetOf<String>()
+
+        private val type get() = TYPES.firstOrNull { t ->
             val maker = window.asDynamic().MediaRecorder
-            maker != undefined && maker.isTypeSupported(t) as Boolean
+            t !in broken && maker != undefined && maker.isTypeSupported(t) as Boolean
         }
 
         /** Whether this browser can film. */

@@ -1,6 +1,6 @@
 # What the AI players wrote
 
-These are the full reports of the fourth, fifth and sixth pair, as they wrote them, wrong guesses included. The numbers in them name
+The files here are the full reports of the fourth, fifth and sixth pair, as they wrote them, wrong guesses included. The numbers in them name
 screenshots that aren't kept here. Pair 5's phone player graded, too, but the diary as it was kept doesn't have the grades: they are only in the table in
 WORKFLOW.md. The first three pairs' reports were read and acted on but not kept; what they changed is in
 [WORKFLOW.md](../../WORKFLOW.md).
@@ -46,4 +46,26 @@ What came of pair 6's list:
 | "Good crew!" for 4 of 9 with three caught | From five on |
 | Who are the Curious Gliders? | "You are the Curious Gliders" |
 
-Not changed: only the last turn can be taken again, not any of the five. Every turn is built on the ones before it.
+Pairs 7 to 16 played on the evening of December 28, after a person had said that the game was too quick for them. We kept their results, which are in
+WORKFLOW.md, and what they asked for, but not their full reports.
+
+What came of their lists:
+
+| They said | Now |
+|---|---|
+| After the warm-up there is too much at once, and no telling what to do first | On the first two rooftops a line leads each runner from one step to the next |
+| The bridge comes too late for the runners who need it | Span builds it first |
+| Nobody says where to wait, or for whom | "Wait here for Span", and "Go!" when the bridge is there |
+| The clock runs while I read and think | It waits on the first rooftop, and slows down after that, until a crew has lit all nine without a line |
+| I pressed the button a step too early and the power was gone | Near the ring the runner takes the last step. Farther away nothing is used up, and the page says "Go to the ring first" |
+| An owl looks at the bridge | The second rooftop's bridge is where no owl looks |
+| "Out of the light!" doesn't say what is wrong | "The owl sees you!" And there is more time to step aside |
+| I try again and fail in the same place | The second go along a line runs at half the speed |
+| "Done?" while I am waiting for somebody | It comes only after 15 seconds |
+| "The clock waits" here and "Time is slow" there | "Take your time" |
+
+What the last pair still didn't like: the second rooftop's line goes away while a runner is moving, which is on purpose. Nobody says how long the bridge
+will take. By the last turn there are many trails on the roof. And one player who followed every line said that it "felt like following instructions more than solving
+anything". That is the price of the first two rooftops. The other seven draw no lines.
+
+Not changed after pair 4: only the last turn can be taken again, not any of the five. Every turn is built on the ones before it.

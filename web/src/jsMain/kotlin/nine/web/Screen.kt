@@ -20,7 +20,31 @@ private val POWERS = mapOf(
     Runner.SPAN to "Lays a bridge over a gap, for everyone.",
     Runner.BOLT to "Leaps ahead, over gaps too.",
     Runner.MIST to "Leaves fog. For 4 seconds, owls can’t see into it.",
-    Runner.JIG to "Leaves a dummy. Owls stare at it for 4 seconds, so run!",
+    Runner.JIG to "Owls turn to your dummy. Run the other way!",
+)
+
+/** What a new crew's runners are for on the rooftops with lines. */
+private val JOBS = listOf(
+    listOf(
+        "Follow the line. Leave a brick, light two lanterns.",
+        "Build a bridge for the others. Light two lanterns.",
+        "Brick opens the gate. Leap ahead, light two more.",
+        "Cross Span’s bridge. Owls can’t see you in your fog.",
+        "The owl looks at your dummy. Keep to the top wall!",
+    ),
+    listOf(
+        "Light two lanterns. A brick on the plate opens the gate.",
+        "One lantern here, one over there. Build a bridge!",
+        "Wait for Span’s bridge. Then leap to the island.",
+        "Fog at the gate, fog again inside. Then hurry back!",
+        "Wait for Span, leave your dummy, then run across.",
+    ),
+)
+
+/** What the last two should try after an owl saw them there. */
+private val RETRIES = listOf(
+    listOf("Make the fog first, then light the lantern.", "Stay above the red light, close to the wall."),
+    listOf("Make fog at the gate, then again inside.", "Leave the dummy when the bridge is there, then run."),
 )
 
 /** What the button does, in a word. */
@@ -151,7 +175,7 @@ class Screen(private val app: App) {
             Input.Kind.TOUCH -> null
         }
         stage.draw(f, if (game?.over == true) -1 else game?.me ?: -1, time, game?.takeIf { it.me >= 0 }, key,
-            names = game?.phase == Game.Phase.SHOW || app.place == App.Place.WATCH, earlier = game?.takeIf { it.slow || it.calm }?.earlier, part = game?.part ?: 1.0, moment = game?.moment)
+            names = game?.phase == Game.Phase.SHOW || app.place == App.Place.WATCH, earlier = game?.takeIf { it.part < 1.0 }?.earlier, part = game?.part ?: 1.0, moment = game?.moment)
         telling(game)
         find("mute").classList.toggle("off", app.sound.muted)
         // Browsers don't take a gamepad for somebody who wants sound.
@@ -184,7 +208,7 @@ class Screen(private val app: App) {
         val won = f.asleep && game?.warmUp != true
         val left = TURN_TICKS - if (won) f.takenAt.max() else f.tick
         say("clock", if (won) seconds(left - 1) else (ceil(left * 10.0 / TICKS_PER_SECOND) / 10).asDynamic().toFixed(1) as String)
-        find("clock").className = if (won) "won" else if (game?.hurry == true) "fast" else if (game?.calm == true) "calm" else if (left > 3 * TICKS_PER_SECOND) "" else if (left > TICKS_PER_SECOND) "late" else "last"
+        find("clock").className = if (won) "won" else if (game?.hurry == true) "fast" else if (game?.calm == true || (game?.drag ?: 1) > 1) "calm" else if (left > 3 * TICKS_PER_SECOND) "" else if (left > TICKS_PER_SECOND) "late" else "last"
         // Lit lanterns first, in the order they were lit.
         val by = f.takenAt.indices.filter { f.takenAt[it] >= 0 }.sortedBy { f.takenAt[it] }.map { f.takenBy[it] }
         val goal = if (game == null) null else app.target
@@ -230,8 +254,10 @@ class Screen(private val app: App) {
             })
             say("call-news", when {
                 game.again && game.me == 0 -> "$me has two matches, so light both lanterns."
+                game.again && game.news.out -> "An owl saw $me. " + if (game.me >= Runner.MIST.ordinal) RETRIES[app.map][game.me - Runner.MIST.ordinal] else "Stay out of the red light."
+                game.again && !game.warmUp -> "$me’s line isn’t done yet. Now there is more time for it."
                 game.again -> (if (lit == app.frame.map.lights.size - 1) "One lantern is" else "Two lanterns are") + " still dark across the gap."
-                game.over -> "Now five runners, nine lanterns, nine seconds."
+                game.over -> if (Guide.leads(app.map)) "Now five runners and nine lanterns. Follow the line on the roof." else "Now five runners, nine lanterns, nine seconds."
                 game.warmUp -> "$me does it all again. Now you are ${next!!.label}."
                 game.news.dummy && game.news.out -> "$me’s dummy made the owl look there. Stay out of the light, even when you are done."
                 game.news.cost -> "$me’s lanterns went out. Stay out of the light, even when you are done."
@@ -248,14 +274,25 @@ class Screen(private val app: App) {
             })
             say("call-pass", when {
                 game.warmUp -> ""
-                next == null -> if (game.lastWord && game.news.out) "$lit of $LIGHTS are lit." else ""
+                next == null -> if (!game.lastWord || game.news.out) (if (lit == LIGHTS) "All nine are lit!" else "$lit of $LIGHTS are lit.") else ""
+                game.again -> ""
                 game.news.out -> "A later runner can still save $me. Next: ${next.label}"
-                game.me == 0 -> "Playing with friends? Swap now."
+                game.me == 0 -> "$lit of $LIGHTS so far. Playing with friends? Swap now."
+                game.learning -> "$lit of $LIGHTS so far."
                 else -> ""
             })
         }
         say("skip", if (app.input.kind == Input.Kind.PAD) "Start: skip" else "Skip")
-        find("go").hidden = !(on && game.lastWord)
+        find("go").hidden = !(on && (game.lastWord || game.reading))
+        find("go").style.visibility = if (game.lastWord || game.onward) "" else "hidden"
+        if (on) {
+            say("go", if (game.again) "Try again" else if (game.lastWord || game.me == game.frame.map.starts.lastIndex && !game.warmUp) "Watch" else "Go on")
+            find("go").dataset["key"] = when (app.input.kind) {
+                Input.Kind.KEYS -> "Space"
+                Input.Kind.PAD -> "Press"
+                Input.Kind.TOUCH -> ""
+            }.takeIf { game.reading && !game.lastWord }.orEmpty()
+        }
         val mayRedo = game.mayRedo && game.phase != Game.Phase.PLAY
         find("redo").hidden = !mayRedo
         if (mayRedo) {
@@ -269,10 +306,10 @@ class Screen(private val app: App) {
 
     private fun card(game: Game) {
         val r = Runner.entries[game.me]
-        changed("card", game.me to game.warmUp) {
+        changed("card", Triple(game.me, game.warmUp, game.help)) {
             root.style.setProperty("--me", TINTS[game.me])
             say("who", r.label)
-            say("power", if (game.warmUp && game.me == 0) "Two matches, two lanterns." else POWERS.getValue(r))
+            say("power", if (game.warmUp && game.me == 0) "Two lanterns. Walk up to one to light it." else if (game.help == Help.LINES) JOBS[app.map][game.me] else POWERS.getValue(r))
             bust(find("portrait") as HTMLCanvasElement, game.me)
         }
         val left = game.frame.runners[game.me].usesLeft
@@ -284,22 +321,25 @@ class Screen(private val app: App) {
         say("uses-key", button)
         say("uses-left", "× $left")
         find("uses").classList.toggle("spent", left == 0)
+        // One button at a time.
+        find("uses").hidden = game.idle
         say("act-what", DEEDS[game.me])
         say("act-left", "× $left")
         find("act").classList.toggle("can", stage.can)
         find("act").classList.toggle("on", stage.works)
         find("done").hidden = !game.mayFinish
         if (game.mayFinish) {
-            say("done-text", if (r == Runner.entries.last()) "Done? See all five" else "Done? Next runner")
+            say("done-text", if (game.idle && game.frame.runners.last().caughtAt >= 0) "Go on" else (if (game.idle) "Done! " else "Done? ") + if (r == Runner.entries.last()) "See all five" else "Next runner")
             say("done-key", when (app.input.kind) {
-                Input.Kind.KEYS -> "N"
-                Input.Kind.PAD -> "Start"
+                Input.Kind.KEYS -> if (game.idle) "Space" else "N"
+                Input.Kind.PAD -> if (game.idle) "Press" else "Start"
                 Input.Kind.TOUCH -> ""
             })
         }
         find("hint").classList.toggle("nudge", game.nudge > 0)
-        say("hint", if (game.phase != Game.Phase.READY) (if (game.calm && !game.mayFinish) "Stand still, and time slows down" else "")
+        say("hint", if (game.phase != Game.Phase.READY) (if (game.idle) "" else if (game.frame.runners.last().caughtAt >= 0) "An owl saw you!" else if (game.doomed) "An owl will look here" else if (game.calm && !game.mayFinish && game.guide?.done != true) (if (game.frozen || game.warmUp || app.map != Guide.FIRST) "Take your time" else "") else "")
             else if (game.me == 0 && !game.learning) "Full speed now. Move to start"
+            else if (game.me == 0 && game.help == Help.PLACES && !game.fresh) "No line now. Move to start"
             else if (game.me > 0 || !game.warmUp) "Move to start the clock" else when (app.input.kind) {
             Input.Kind.KEYS -> "Run with the arrow keys"
             Input.Kind.PAD -> "Run with the stick"
@@ -308,8 +348,7 @@ class Screen(private val app: App) {
     }
 
     private fun title() {
-        val lit = app.frame.takenAt.count { it >= 0 }
-        say("loop", if (app.broken) "That code is damaged. Scan it again." else (if (app.shown == 1) "1 runner, " else "${app.shown} runners, ") + if (lit == 1) "1 lantern" else "$lit lanterns")
+        say("loop", if (app.broken) "That code is damaged. Scan it again." else "Demo")
         say("rooftop", rooftop(app.map))
         find("rooftops").hidden = app.booth.map != null
         say("event", heading())
@@ -447,7 +486,14 @@ class Screen(private val app: App) {
             if (app.place == App.Place.END) makeClip(e) else say("film-text", "Make a clip")
         }
         // The picture on the page comes about once more while it is being filmed.
-        clip?.let { if (it.show(time)) hang(if (it.progress < 1) it.canvas else shot!!) }
+        clip?.let {
+            if (it.show(time)) hang(if (it.progress < 1) it.canvas else shot!!)
+            if (it.failed) {
+                clip = null
+                hang(shot!!)
+                if (Clip.possible) makeClip(e) else find("film").hidden = true
+            }
+        }
         find("film").style.setProperty("--held", "${((clip?.progress ?: 0.0) * 100).toInt().coerceAtMost(100)}%")
         (find("film") as HTMLButtonElement).disabled = film == null && clip != null
     }

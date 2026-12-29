@@ -6,8 +6,9 @@ game.
 **In short**
 
 - Every test was green when a person played the first version and didn't understand it. The captions went, and a warm-up
-  that teaches by playing came in. When the same person played again, it was too quick for them. Twelve AI players hadn't
-  noticed, because their clock stood still while they thought. Now it slows down for newcomers.
+  that teaches by playing came in. When the same person played again, it was too quick for them, and they had got little
+  further than what the warm-up shows. Twelve AI players hadn't noticed, because their clock stood still while they
+  thought. Now the first two rooftops show each runner's next step, and the clock waits for whoever stands and thinks.
 - The solver said that two runners are never needed. An auditor saw that one of them never pressed his button in any
   winning run. The solver had a bug; three rooftops were redrawn.
 - The fifth pair of AI players lost matches to a rule we had only explained. The rule changed, and five of the nine
@@ -44,9 +45,9 @@ IDE says what is left over. At 18:04 on the first day it answered with a list, a
 ```
 
 Later it showed who calls a function before its name was changed, and changed the name in all places at once. It was
-asked at the end of a stretch of work and not after every line, 56 calls in all, the last ones on the finished code. Hints
+asked at the end of a stretch of work and not after every line, about 60 calls in all, the last ones on the finished code. Hints
 aside, its last two warnings are wrong: it says that two variables never change, and the line below changes them. The
-calls are in [docs/intellij-calls.jsonl](docs/intellij-calls.jsonl), the failed ones too. (Answers in the first part
+calls are in [docs/intellij-calls.jsonl](docs/intellij-calls.jsonl), the failed ones too, except one with a mistyped setting. (Answers in the first part
 of that log are cut after 600 characters. Later ones are whole.) The project opens in IntelliJ with its run
 configurations, which are in `.idea`.
 
@@ -125,12 +126,24 @@ They were right again, and the reason was in the code. The card between two turn
 because a thumb still moving from the last turn counted as *I have read it*. And the clock ran on while somebody only
 stood there and looked. Now, until a crew has lit all nine once, time runs at a quarter of its speed while their runner
 stands still, the cards stay twice as long, and a restless thumb doesn't wipe them away. Nine seconds are still nine
-seconds, so no rule changed, and no winning run had to be found again. The person hasn't tried that version yet.
+seconds, so no rule changed, and no winning run had to be found again.
+
+More time doesn't tell anybody what to do with it, though. The warm-up has two runners, four lanterns and one button. The
+first rooftop had five runners, nine lanterns, a gate, a gap and an owl, and it began one card later. What
+the person had understood was what the warm-up shows, and the rest wasn't. So the game now shows the next step there, where it is needed and in the picture, not in a text: a line
+on the roof runs from one lantern to the next, with a ring where the button is wanted. The five lines fit together. Span's
+bridge is on the way of Mist and Jig, and whoever follows them sees what a plan is by being in one. The second rooftop shows its
+lines before the start and to whoever stops. From the third on only the places are marked, and after nine lanterns without
+a line there is no help at all.
+
+A line that can't be followed is worse than none. So a test sends 60 simulated walkers along each of them, clumsy ones
+that drift off, press late and stop on the way, and wants most crews to light all nine. Even so, the players below sent us back to redraw
+some of them. The person hasn't tried this version yet.
 
 ## 4. Players who know nothing
 
 Explaining the game to a tester ruins the tester. So every round used two new AI players, one at a desktop and one on
-a phone, with a screen, buttons and no explanation. They played, thought aloud, and graded from 1 to 5.
+a phone, with a screen, buttons and no explanation. They played, thought aloud, and graded from 1 to 5. The first six pairs:
 What tripped them up was fixed before the next pair came.
 
 | | Understood it | Fun | Looks | Would play again | Would share it |
@@ -162,11 +175,31 @@ What they changed:
   the light that the dummy would draw shows before the button is pressed, and the card says whose dummy it was. Both also
   learned what an owl does by losing to one, so now the first turn says it beside the owl.
 
+**Pairs 7 to 16** came after the person had said that it was too quick, within one evening. They had one question to answer: does somebody who has never seen the game light
+all nine on the first two rooftops? Some turns were taken two or more times, which the game now offers by itself.
+
+| Pair | Computer: lanterns on the first / second rooftop | Phone | What came of it |
+|---|---|---|---|
+| 7 | 9 / 9 | didn't get to play | |
+| 8 | 9 / 9 | 9 / 9 | |
+| 9, told to be impatient | 9 / 9 | 9 / 9 | |
+| 10, smaller models from here on | 8 | 9 | |
+| 11 | ran out of moves on the third turn | 9 / 6 | Lines for the second rooftop, and corners to wait at |
+| 12 | 8 | 8 / 8 | Span builds the bridge sooner |
+| 13 | 8 | 9 / 7 | Time slows down when an owl looks, and on a second try |
+| 14 | 8 | 9 / 9 | The clock waits. *The drawn line does the thinking*, so the second rooftop hides it while a runner is moving |
+| 15 | 8 | 9 / 6 | A bridge that no owl looks at, and a press away from the ring no longer wastes a power |
+| 16 | 8 | 9 / 9, every turn at the first try | One hint about the clock in place of two that seemed to disagree |
+
+The first five of them, a large model, lit all nine on both rooftops. Then we asked smaller models, which steer worse, and they
+showed what was still hard. The smallest one, always at the computer, never got past eight. It lost the last turn, where one has to wait for
+the bridge and then hurry past an owl. We don't know how many people will.
+
 The grades don't climb from pair to pair, and we stopped expecting them to. Every pair begins from nothing, goes further
 into the harder rooftops than the last one, and finds what is there. The lists got more specific, though: from *I didn't
 notice I was caught* to *tell me it was my dummy*.
 
-The whole diaries of pairs 4 to 6, wrong guesses and all, are in [docs/players](docs/players).
+The whole diaries of pairs 4 to 6, wrong guesses and all, are in [docs/players](docs/players), and what is left of the later ones.
 
 **What this can't tell.** The game's clock stood still while the AI players were thinking, because they are slower than
 people. So they say whether the game is clear, and nothing about whether nine seconds feel too short. Only people can
@@ -209,6 +242,13 @@ away, and somebody else was safe from an owl. The reason is a rule that nothing 
 all nine are lit, the owls fall asleep. Now the card says so. Filming that scene again showed one more fault: when an owl
 was looking at somebody at that very moment, the game forgot to hurry on.
 
+**Then somebody's PC found the next one.** The first teenager who played the game on a computer of their own got to the
+score, pressed *Play again*, and nothing happened. None of the buttons did anything. Nine auditors, 32 AI players and
+19 checks had pressed that button. The clip again: a browser can say that it is able to film and then fail when it
+starts, and one failure in the wrong place stopped the page for good. We can't see that PC, so this is the cause we found by
+breaking the recorder on purpose, with exactly that result, and not one we have proven. Now a clip that fails tries the next format or
+goes away, and no error of any kind can stop the page. A new check breaks the recorder in three ways and plays again.
+
 The third auditor also found sentences in these documents that weren't true. They are corrected.
 
 ## 6. What we would do again
@@ -219,3 +259,4 @@ The third auditor also found sentences in these documents that weren't true. The
 4. Let the IDE look at code the agent believes is finished, and a fresh auditor at claims it believes are true.
 5. Test the thing people will touch, in the way they will touch it, and not only the rules underneath.
 6. When a person says they don't get it, take the explanation out and let them do it instead.
+7. When the testers say that all is well, look for testers who are worse at it.

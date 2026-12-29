@@ -7,6 +7,7 @@ import nine.MAPS
 import nine.PROOFS
 import nine.Replay
 import nine.Runner
+import nine.TILE
 import nine.TURN_TICKS
 import nine.Track
 import nine.World
@@ -21,6 +22,7 @@ lab needs <seconds> [map ...]
                              whose power a rooftop can't be won without, as far as the search can tell
 lab try <seconds> [file ...]
                              whether a drawing of a rooftop, one text file each, can be won, and without whom
+lab hints                    what each runner does in the perfect runs, for Guide.kt
 lab codes                    print QR codes of the lines on standard input"""
 
 fun main(args: Array<String>) {
@@ -29,6 +31,7 @@ fun main(args: Array<String>) {
         "prove" -> prove(File(args[1]), args[2].toInt(), args.drop(3).map { it.toInt() }.ifEmpty { MAPS.indices.toList() })
         "needs" -> needs(args[1].toInt() * 1000L, args.drop(2).map { MAPS[it.toInt()] }.ifEmpty { MAPS })
         "try" -> needs(args[1].toInt() * 1000L, args.drop(2).map { drawn(File(it)) })
+        "hints" -> hints()
         "codes" -> printCodes()
         else -> println(USAGE)
     }
@@ -97,6 +100,32 @@ private fun quiet(map: GameMap, tracks: List<Track>): List<Track> {
         }
     }
     return tracks.mapIndexed { who, t -> Track().apply { for (tick in 0 until TURN_TICKS) add(t.way(tick), t.button(tick) && who to tick !in idle) } }
+}
+
+/** For each rooftop, runner by runner: the lanterns they light, and where they press the button if the run needs that. */
+private fun hints() = MAPS.forEachIndexed { m, map ->
+    val tracks = quiet(map, Replay.decode(PROOFS[m])!!.tracks)
+    println(map.name)
+    val steps = Runner.entries.map { mutableListOf<String>() }
+    val world = World(map, tracks)
+    while (!world.done) {
+        val tick = world.tick
+        val at = world.bodies.map { it.x to it.y }
+        world.step()
+        for (e in world.events) {
+            if (e.kind == Event.Kind.LIGHT) steps[e.who] += "${e.x * 10 / TILE},${e.y * 10 / TILE}*"
+            if (e.kind !in setOf(Event.Kind.WEIGHT, Event.Kind.BRIDGE, Event.Kind.LEAP, Event.Kind.FOG, Event.Kind.DECOY)) continue
+            val without = tracks.mapIndexed { who, t ->
+                if (who != e.who) t else Track().apply {
+                    val held = generateSequence(tick) { it + 1 }.takeWhile { t.button(it) }.toSet()
+                    for (i in 0 until TURN_TICKS) add(t.way(i), t.button(i) && i !in held)
+                }
+            }
+            val end = World.play(map, without)
+            if (end.lightsTaken < LIGHTS) steps[e.who] += "${at[e.who].first * 10 / TILE},${at[e.who].second * 10 / TILE}!"
+        }
+    }
+    println(steps.joinToString(",\n") { "    \"${it.joinToString(" ")}\"" })
 }
 
 private fun prove(file: File, seconds: Int, maps: List<Int>) {

@@ -40,6 +40,9 @@ class Input {
         private set
 
     private val keys = mutableSetOf<String>()
+
+    /** Keys that went down since the last [read]: a tap shorter than a tick still counts. */
+    private val taps = mutableSetOf<String>()
     private var tapped = false
     private var stick: Stick? = null
     private var thumb: Int? = null
@@ -63,6 +66,7 @@ class Input {
                 kind = Kind.KEYS
                 if (!e.repeat && e.code in BUTTONS) tapped = true
                 keys += e.code
+                taps += e.code
             }
         })
         window.addEventListener("keyup", { keys -= (it as KeyboardEvent).code })
@@ -148,6 +152,7 @@ class Input {
         back = out && !small
         small = on || out
         if (small) kind = Kind.PAD
+        taps.clear()
         val to = if (dx == 0.0 && dy == 0.0) 0 else steady(atan2(dy, dx) * WAYS / (2 * PI))
         // Starting and stopping happen at once. A turn waits a moment for the one before, or a shaky stick makes a run too long for its code.
         age++
@@ -177,7 +182,7 @@ class Input {
         emptyArray()
     }
 
-    private fun axis(vararg codes: String) = if (codes.any { it in keys }) 1.0 else 0.0
+    private fun axis(vararg codes: String) = if (codes.any { it in keys || it in taps }) 1.0 else 0.0
 
     /** Ticks since the way last changed. */
     private var age = 0

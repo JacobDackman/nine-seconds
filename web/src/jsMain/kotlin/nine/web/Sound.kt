@@ -82,10 +82,19 @@ class Sound private constructor(private val context: dynamic, private val tape: 
         return buffer
     }
 
+    /** A game without a sound is still a game. */
+    private inline fun safely(play: () -> Unit) {
+        try {
+            play()
+        } catch (_: Throwable) {
+            // Then this one isn't heard.
+        }
+    }
+
     /** Plays what belongs to a tick: the band, and whatever just happened. */
-    fun hear(f: Frame) {
+    fun hear(f: Frame) = safely {
         // Before the first click nothing may sound, and what is asked for then would all come at once later.
-        if (context.state != "running") return
+        if (context.state != "running") return@safely
         for (b in f.runners) {
             // With all nine lit the whole band plays to the end.
             val on = f.asleep || (b.moving && b.caughtAt < 0)
@@ -150,7 +159,7 @@ class Sound private constructor(private val context: dynamic, private val tape: 
     }
 
     /** The tape runs back. */
-    fun rewind() {
+    fun rewind() = safely {
         lastStep = -1
         playing.fill(0.0)
         breath(1.15, 600.0, 4200.0, 0.3)
@@ -159,14 +168,14 @@ class Sound private constructor(private val context: dynamic, private val tape: 
     }
 
     /** Somebody was kept from the owls. */
-    fun saved() {
+    fun saved() = safely {
         for ((i, n) in listOf(77, 81, 84).withIndex()) note(n, 0.35, 0.2, "triangle", at = i * 0.06, hall = true, bell = true)
     }
 
-    fun ready() = note(76, 0.14, 0.16, "triangle", hall = true)
+    fun ready() = safely { note(76, 0.14, 0.16, "triangle", hall = true) }
 
     /** The last word on a run. */
-    fun end(score: Int) {
+    fun end(score: Int) = safely {
         lastStep = -1
         playing.fill(0.0)
         val notes = if (score == LIGHTS) listOf(65, 69, 72, 77, 81, 84) else if (score > 5) listOf(65, 69, 72, 77) else listOf(65, 62, 57)

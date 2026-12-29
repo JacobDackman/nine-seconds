@@ -74,7 +74,7 @@ async function untilFilmed(p) {
 /** From the title to the score with nothing but a gamepad, badly: everybody just runs to the right. */
 async function toTheScore(p, to = 'end') {
   let phase = await pad(p, { down: [0] }, 2)
-  for (let i = 0; i < 600 && phase !== to; i++) {
+  for (let i = 0; i < 1500 && phase !== to; i++) {
     if (phase === 'ready' || phase === 'play') phase = await pad(p, { x: i % 3 ? 1 : 0, down: [] }, 20)
     else phase = await pad(p, { down: i % 2 ? [9] : [] }, 10)
   }
@@ -141,7 +141,7 @@ const checks = {
     await pad(p, {}, 120)
     const slow = await tick() - from
     if (slow > 40) throw new Error(`two seconds of standing cost ${slow} ticks`)
-    same(await text(p, 'hint'), 'Stand still, and time slows down', 'the hint')
+    same(await text(p, 'hint'), 'Take your time', 'the hint')
     await pad(p, { y: 1 }, 20)
     if (await tick() - from - slow < 19) throw new Error('a runner who runs is slowed down, too')
     // Through the warm-up, whatever that leaves dark, to the first card between two turns of the rooftop.
@@ -157,11 +157,34 @@ const checks = {
     same(await pad(p, { x: 1 }, 5), 'ready', 'after another push')
   },
 
+  async 'a new crew is shown what to do, and goes on at a press'(open) {
+    const p = await open()
+    await answer(p, () => { play.click(); step(5); skip.click(); step(40) })
+    same((await text(p, 'power')).startsWith('Follow the line'), true, 'the first runner')
+    // Down the line to the plate, a brick on it, and on to both lanterns.
+    await pad(p, { x: 1, y: 1 }, 30)
+    await pad(p, { down: [0] }, 6)
+    same(await text(p, 'uses-left'), '× 1', 'after the brick')
+    await pad(p, { x: 1, y: 0.6 }, 28)
+    await pad(p, { x: 0.9, y: -1 }, 26)
+    await pad(p, {}, 30)
+    same((await text(p, 'done-text')).startsWith('Done!'), true, 'both lanterns lit')
+    // One press ends the turn, and another one the card.
+    let phase = await pad(p, { down: [0] }, 5)
+    for (let i = 0; i < 6 && phase !== 'rewind'; i++) phase = await pad(p, {}, 10)
+    same(phase, 'rewind', 'after a press')
+    await pad(p, {}, 30)
+    same(await answer(p, () => go.checkVisibility({ visibilityProperty: true })), true, 'the button on the card')
+    await pad(p, { down: [0] }, 3)
+    same(await pad(p, {}, 5), 'ready', 'after another one')
+    same(await text(p, 'who'), 'Span', 'the next runner')
+  },
+
   async 'a run without a lantern is nothing to beat'(open) {
     const p = await open()
     let phase = await pad(p, { down: [0] }, 2)
     await answer(p, () => { skip.click(); step(5) })
-    for (let i = 0; i < 900 && phase !== 'end'; i++) phase = await pad(p, phase === 'ready' ? { x: -1 } : {}, 20)
+    for (let i = 0; i < 900 && phase !== 'end'; i++) phase = await pad(p, phase === 'ready' ? { x: -1 } : i % 2 ? { down: [9] } : {}, 20)
     same(await text(p, 'score'), '0 of 9', 'five runners against a wall')
     if ((await text(p, 'detail')).includes('Best run')) throw new Error('praised for nothing')
     await answer(p, () => { again.click(); step(5) })
@@ -343,7 +366,12 @@ const checks = {
       await clear('second turn', 'live', 'redo', 'home', 'mute')
       // The score, on the usual screen and on one that stands upright.
       if (width !== 390 && width !== 768) {
-        await through('end', 'ready', (phase) => phase === 'show' && clear('replay', 'moment', 'live', 'skip', 'home', 'mute'))
+        // On the third rooftop, where a turn that failed isn't taken again by itself.
+        await answer(p, () => { home.click(); home.click(); step(5); after.click(); after.click(); step(5); play.click(); step(5); if (game.dataset.phase === 'sides') document.getElementById('side-1').click(); step(5); skip.click(); step(40) })
+        await through('rewind', 'ready')
+        await pad(p, null, 100)
+        await clear('between two turns', 'call-next', 'call-news', 'go', 'redo', 'home', 'mute')
+        await through('end', 'rewind', (phase) => phase === 'show' && clear('replay', 'moment', 'live', 'skip', 'home', 'mute'))
         await clear('score', 'code', 'photo', 'score', 'again', 'others', 'film', 'mute', 'home')
         await clear('score', 'take', 'mute', 'home', 'verdict')
         // The card itself, too, with the longest names a team may have.
@@ -363,8 +391,12 @@ const checks = {
     await pad(p, { x: 1 }, 20)
     await pad(p, {}, 60)
     same(await offered(), false, 'after a second')
-    await pad(p, {}, 60)
-    same(await offered(), true, 'after two seconds')
+    // On the first rooftop the clock waits while they think.
+    same(await text(p, 'hint'), 'Take your time', 'the hint')
+    const waiting = parseFloat(await text(p, 'clock'))
+    await pad(p, {}, 900)
+    same(parseFloat(await text(p, 'clock')), waiting, 'the clock after a while')
+    same(await offered(), true, 'after a longer while')
     const left = async () => parseFloat(await text(p, 'clock'))
     let before = await left()
     await pad(p, { down: [9] }, 2)
@@ -375,9 +407,41 @@ const checks = {
     before = await left()
     await pad(p, {}, 30)
     if (!(before - await left() < 0.7)) throw new Error('time still flies')
-    await pad(p, {}, 80)
+    await pad(p, {}, 940)
     await p.locator('#done').click({ noWaitAfter: true })
     same(await pad(p, {}, 130), 'rewind', 'after a click')
+  },
+
+  async 'a clip that fails does not stop the game'(open) {
+    // Some computers say that they can film, and then they can't, in one of these ways.
+    await Promise.all(['throws', 'ends', 'brings nothing'].map(async (how) => {
+      const p = await open('', SMALL)
+      await answer(p, (how) => {
+        window.starts = 0
+        window.MediaRecorder = class {
+          state = 'inactive'
+          static isTypeSupported() { return true }
+          start() {
+            starts++
+            if (how === 'throws') throw new Error('no encoder')
+            this.state = 'recording'
+            if (how === 'ends') setTimeout(() => { this.state = 'inactive'; this.onerror?.({}); this.onstop?.() }, 5)
+          }
+          stop() { this.state = 'inactive'; this.onstop?.() }
+        }
+      }, how)
+      await toTheScore(p)
+      for (let i = 0; i < 100 && !await answer(p, () => film.hidden); i++) {
+        // Somebody is there, but doesn't choose anything yet.
+        await pad(p, { y: 1 }, 60)
+        await wait(10)
+      }
+      if (!await answer(p, () => film.hidden && starts > 0)) throw new Error(`the clip ${how}: ${await answer(p, () => starts + ' tries')}`)
+      await p.locator('#again').click({ noWaitAfter: true, timeout: 8000 })
+      same(await pad(p, null, 30), 'ready', `Play again when a clip ${how}`)
+      same(await pad(p, { x: 1 }, 5), 'play', `a run when a clip ${how}`)
+      await p.close()
+    }))
   },
 
   async 'the booth goes on when the network is gone'(open) {
@@ -414,13 +478,15 @@ async function main() {
   const browser = await chromium.launch()
   const results = []
   const one = async ([name, check]) => {
-    const contexts = []
+    const contexts = [], errors = []
     const open = async (link = '', device = { viewport: { width: 1280, height: 720 } }) => {
       const c = await browser.newContext({ serviceWorkers: 'block', ...device })
       contexts.push(c)
       await c.addInitScript(control)
       const p = await c.newPage()
-      p.on('pageerror', (e) => { throw e })
+      p.on('pageerror', (e) => errors.push(e.message))
+      // The page survives its own errors, and only writes them down.
+      p.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(m.text()) })
       await p.goto(`http://localhost:${server.address().port}/${link}`)
       await p.waitForFunction(() => document.fonts.status === 'loaded')
       await answer(p, () => step(5))
@@ -428,6 +494,7 @@ async function main() {
     }
     try {
       await check(open)
+      if (errors.length) throw new Error('on the page: ' + errors[0])
       console.log('ok     ' + name)
       results.push(true)
     } catch (e) {

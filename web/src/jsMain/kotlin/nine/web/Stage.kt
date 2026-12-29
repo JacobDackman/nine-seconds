@@ -28,6 +28,15 @@ private const val SAVED_TICKS = 60
 /** A lantern this many times too far away shows how close is close enough. */
 private const val ALMOST = 2.4
 
+/** Rings around lanterns are smaller by this, for people go by where the figure is and not by its middle. */
+private const val FEET = 0.3
+
+/** What each runner is asked to do with the button on their line. */
+private val CALLS = listOf("Leave a brick", "Build a bridge", "Leap", "Make fog", "Leave a dummy")
+
+/** Tiles between two arrowheads on a line. */
+private const val CHEVRON_GAP = 1.5
+
 /** Ticks that a runner is told whose lantern they pass. */
 private const val LEFT_TICKS = 40
 
@@ -84,8 +93,12 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
     fun draw(f: Frame, me: Int, time: Double, game: Game?, key: String?, names: Boolean = false, earlier: Frame? = null, part: Double = 1.0, moment: Moment? = null) {
         val ready = game?.phase == Game.Phase.READY
         val b = f.runners.getOrNull(me)
-        can = b != null && b.caughtAt < 0 && b.usesLeft > 0 && f.aim.isNotEmpty() && (!f.asleep || b.who < Runner.MIST.ordinal)
-        works = can && worth(f, b!!, game)
+        // Before a turn the button does nothing, so it doesn't look as if it did.
+        can = b != null && !ready && b.caughtAt < 0 && b.usesLeft > 0 && (f.aim.isNotEmpty() || game?.press == true) && (!f.asleep || b.who < Runner.MIST.ordinal)
+        works = can && (game?.press == true || worth(f, b!!, game))
+        // On a line it is for the ring, and nobody wastes it on the way there.
+        if (game?.guide?.let { it.line && it.wanted } == true && me != Runner.BOLT.ordinal) can = can && game.press
+        val guide = game?.guide?.takeIf { ready || game.phase == Game.Phase.PLAY }
         fit(f.map)
         lens(moment.takeIf { earlier != null })
         pen.drawImage(sky, 0.0, 0.0, canvas.width.toDouble(), canvas.height.toDouble())
@@ -94,9 +107,14 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             lineCap = CanvasLineCap.ROUND
             lineJoin = CanvasLineJoin.ROUND
             if (ready) for ((who, trail) in game.trails.withIndex()) trail(who, trail)
-            ground(f, me, time, game?.before)
-            standing(f, time, earlier, part)
+            ground(f, me, time, game, guide)
+            standing(f, time, earlier, part, me)
             fogs(f, time)
+            if (f.fogs.isNotEmpty()) guide?.takeIf { game.leads }?.let {
+                globalAlpha = 0.45
+                guideline(f.map, it, me, time)
+                globalAlpha = 1.0
+            }
             if (b != null) hidden(f, b)
             sparks(f)
             if (names) {
@@ -104,16 +122,19 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
                 moment?.let { saved(f, it) }
             }
             if (ready) {
-                wanted(f, me, time, game.before)
+                wanted(f, me, time, game.before, guide)
                 for (c in game.catches) at(c.x.tiles, c.y.tiles - 0.5) { seen() }
             }
+            val calls = guide?.let { towards(f, it, me, time, ready, game.before) }.orEmpty()
             if (game != null && (ready || game.phase == Game.Phase.PLAY)) promised(f, game.before)
             if (ready && me == Runner.BRICK.ordinal) {
-                val labels = pairs(f.map)
-                if (game.fresh) warning(f.map, labels)
+                val labels = pairs(f.map, guide == null)
+                if (game.fresh && guide == null) warning(f.map, labels)
             }
-            overhead(f, me, time, key.takeIf { !ready })
-            if (game != null && game.phase == Game.Phase.PLAY) game.before?.let { changes(f, it, me) }
+            // Along the lines the owl has nothing to do with anybody before the fourth.
+            if (ready && guide != null && me == Runner.MIST.ordinal) warning(f.map, calls)
+            overhead(f, me, time, key.takeIf { !ready }, game)
+            if (game != null && game.phase == Game.Phase.PLAY) game.before?.let { changes(f, it, me, guide?.line == true) }
             if (f.asleep) finale(f, time)
         }
     }
@@ -219,9 +240,15 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
     }
 
     /** Over the runner being played: the matches they still have, or why the button did nothing. */
-    private fun Pen.overhead(f: Frame, me: Int, time: Double, key: String?) {
+    private fun Pen.overhead(f: Frame, me: Int, time: Double, key: String?, game: Game?) {
         val b = f.runners.getOrNull(me) ?: return
         if (b.leap > 0) return
+        if (b.caughtAt >= 0) return over(b.x.tiles, b.y.tiles, "Seen!", DANGER, big = true)
+        if (game?.doomed == true) return over(b.x.tiles, b.y.tiles, "Get out of here!", DANGER, big = true)
+        if (game?.learning == true && b.seen > 0) return over(b.x.tiles, b.y.tiles, "The owl sees you!", DANGER, big = true, up = 0.35)
+        game?.awaited?.let { return over(b.x.tiles, b.y.tiles, "Wait for $it", PAPER, INK) }
+        if ((game?.crossing ?: 0) > 0) return over(b.x.tiles, b.y.tiles, "Go!", PAPER, INK, big = true)
+        if ((game?.astray ?: 0) > 0) return over(b.x.tiles, b.y.tiles, "Go to the ring first", PAPER, INK)
         if (b.nopeAt >= 0 && f.tick - b.nopeAt < 50) {
             over(b.x.tiles, b.y.tiles, if (b.usesLeft == 0) "All used up" else nope(f, b), PAPER, INK)
         } else if (key != null && works && b.usesLeft == Runner.entries[me].uses) keycap(key, b.x.tiles, b.y.tiles + if (b.y.tiles - 2.3 < brim) 1.05 else -1.75, time)
@@ -230,7 +257,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
 
     private fun nope(f: Frame, b: Frame.Runner) = when (Runner.entries[b.who]) {
         Runner.BRICK -> if (beside(f, b) { c, r -> f.map.plateAt(c, r) >= 0 }) "A little closer" else "No plate here"
-        Runner.SPAN -> if (beside(f, b) { c, r -> f.map.isSky(c, r) }) "Too wide for a bridge" else "No gap here"
+        Runner.SPAN -> if (beside(f, b) { c, r -> f.bridges.any { it.col == c && it.row == r } }) "The bridge is there" else if (beside(f, b) { c, r -> f.map.isSky(c, r) }) "Too wide for a bridge" else "No gap here"
         Runner.BOLT -> if (f.map.isSky((b.x + cosine(b.facing) * LEAP_LENGTH / TILE).floorDiv(TILE), (b.y + sine(b.facing) * LEAP_LENGTH / TILE).floorDiv(TILE))) "Too far to leap" else "No room to land"
         else -> if (f.asleep) "The owls are asleep" else "Too far from an owl"
     }
@@ -256,13 +283,13 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
     }
 
     /** What the runner being played changes for those before: whom they save, and whose lantern they leave alone. */
-    private fun Pen.changes(f: Frame, before: Frame, me: Int) {
+    private fun Pen.changes(f: Frame, before: Frame, me: Int, along: Boolean) {
         for (b in f.runners) {
             val age = f.safe(b, before) - SAVED_AFTER
             if (age in 0..SAVED_TICKS) over(b.x.tiles, b.y.tiles, "Saved!", big = true, up = age * 0.008)
         }
         val b = f.runners[me]
-        if (b.leftAt >= 0 && f.tick - b.leftAt < LEFT_TICKS && f.takenAt[b.left] < 0) {
+        if (b.leftAt >= 0 && !along && f.tick - b.leftAt < LEFT_TICKS && f.takenAt[b.left] < 0) {
             val l = f.map.lights[b.left]
             // On the last rows it goes above the tick and the key, for below is the card.
             pill(l.x.tiles, l.y.tiles + if (l.row >= f.map.height - 2) -2.3 - 0.35 * readable else 0.75, "${Runner.entries[before.takenBy[b.left]].label} lights this one", PAPER, INK)
@@ -308,16 +335,19 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
     }
 
     /** Before a turn starts: arrows bounce over every lantern that is still dark, and around the runner. */
-    private fun Pen.wanted(f: Frame, me: Int, time: Double, before: Frame?) {
+    private fun Pen.wanted(f: Frame, me: Int, time: Double, before: Frame?, guide: Guide?) {
         val hop = if (calm) 0.0 else abs(sin(time * 4)) * 0.28
         // On the first row the arrows point up from below, for above are the clock and the score.
-        for ((i, l) in f.map.lights.withIndex()) if (before == null || before.takenAt[i] < 0) {
+        fun dark(i: Int) = before == null || before.takenAt[i] < 0
+        // Only the lanterns meant for this runner, unless others have lit all of those.
+        val mine = guide?.stops.orEmpty().map { f.map.lights.indexOf(it.at) }.filter { it >= 0 && dark(it) }
+        for ((i, l) in f.map.lights.withIndex()) if (dark(i) && (mine.isEmpty() || i in mine)) {
             // Close under another lantern there is no room above, so there they point from the side.
             val tight = f.map.lights.any { it.col == l.col && l.row - it.row in 1..3 }
             val side = if (l.col == 0) 1 else -1
             at(l.x.tiles + if (tight) side * (0.95 + hop) else 0.0, l.y.tiles + if (tight) -0.25 else if (l.row == 0) 0.85 + hop else -1.45 - hop) {
                 if (tight) rotate(side * PI / 2) else if (l.row == 0) scale(1.0, -1.0)
-                inked(GLOW, 0.06) { corners(-0.13, -0.42, 0.13, -0.42, 0.13, -0.05, 0.34, -0.05, 0.0, 0.34, -0.34, -0.05, -0.13, -0.05) }
+                arrow()
             }
         }
         val b = f.runners.getOrNull(me) ?: return
@@ -335,6 +365,66 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         }
     }
 
+    private fun Pen.arrow() = inked(GLOW, 0.06) { corners(-0.13, -0.42, 0.13, -0.42, 0.13, -0.05, 0.34, -0.05, 0.0, 0.34, -0.34, -0.05, -0.13, -0.05) }
+
+    /** The line on the roof for a new crew, from where the runner has got to on it. */
+    private fun Pen.guideline(m: GameMap, guide: Guide, me: Int, time: Double) {
+        // The way back runs over the way there, so it only shows once it is time.
+        val back = guide.stops.last().kind == Stop.Kind.TURN && guide.next < guide.stops.lastIndex
+        val points = listOf(m.starts[me]) + guide.stops.dropLast(if (back) 1 else 0).map { it.at }
+        val ahead = points.drop(guide.next)
+        if (ahead.size < 2) return
+        for ((color, width) in listOf(INK to 0.42, "#fff" to 0.34, TINTS[me] to 0.2)) line(color, width) { for (p in ahead) lineTo(p.x.tiles, p.y.tiles) }
+        // Little arrowheads run along it.
+        var from = (if (calm) 0.5 else time * 1.6 % 1.0) * CHEVRON_GAP
+        for ((a, b) in ahead.zipWithNext()) {
+            val long = hypot((b.x - a.x).tiles, (b.y - a.y).tiles)
+            while (from < long) {
+                at(a.x.tiles + (b.x - a.x).tiles * from / long, a.y.tiles + (b.y - a.y).tiles * from / long) {
+                    rotate(atan2((b.y - a.y).toDouble(), (b.x - a.x).toDouble()))
+                    inked("#fff", 0.05) { corners(-0.16, -0.24, 0.22, 0.0, -0.16, 0.24, -0.04, 0.0) }
+                }
+                from += CHEVRON_GAP
+            }
+            from -= long
+        }
+    }
+
+    /** What to do on the line: before the turn at every stop, and then at the next. */
+    private fun Pen.towards(f: Frame, guide: Guide, me: Int, time: Double, ready: Boolean, before: Frame?): List<Pair<Double, Double>> {
+        val labels = mutableListOf<Pair<Double, Double>>()
+        val b = f.runners[me]
+        if (b.caughtAt >= 0) return labels
+        val early = before != null && f.bridges.size < before.bridges.size
+        fun waits(s: Stop) = s.kind == Stop.Kind.TURN && s.late && early
+        val next = guide.stops.filterIndexed { i, s -> guide.open(i) && (s.kind != Stop.Kind.TURN || waits(s)) }.firstOrNull()
+        for ((i, s) in guide.stops.withIndex()) {
+            // A line has an order. Places haven't, but a button that is spent asks for nothing.
+            if (!guide.open(i) || (!ready && guide.line && s != next)) continue
+            if (waits(s)) {
+                if (hypot((b.x - s.at.x).tiles, (b.y - s.at.y).tiles) < 1.0) continue
+                pill(s.at.x.tiles, s.at.y.tiles - 0.95, "Wait here for ${Runner.SPAN.label}", PAPER, INK)
+                labels += s.at.x.tiles to s.at.y.tiles - 0.95
+                continue
+            }
+            if (s.kind == Stop.Kind.LIGHT) f.map.lights.indexOf(s.at).let { l -> if (b.matches == 0 || f.takenAt[l] >= 0 || (before?.takenAt?.get(l) ?: -1) >= 0) return@let null else l } ?: continue
+            if (s.kind == Stop.Kind.PRESS && b.usesLeft == 0) continue
+            // The words make way for whoever comes close.
+            if (s.kind == Stop.Kind.PRESS && (ready || hypot((b.x - s.at.x).tiles, (b.y - s.at.y).tiles) > 2.0)) {
+                val k = readable
+                // Not on a lantern or the arrow over it, and not on another label: one says it for both.
+                val spots = listOf(0.0 to 0.95, 0.0 to -0.95, 1.6 to 0.95, -1.6 to 0.95, 1.9 * k to 0.0, -1.9 * k to 0.0).map { (dx, dy) -> (s.at.x.tiles + dx).coerceIn(1.5 * k, f.map.width - 1.5 * k) to s.at.y.tiles + dy }.filter { it.second in 0.4..f.map.height - 0.6 }
+                val (x, y) = spots.firstOrNull { (x, y) -> f.map.lights.none { abs(it.x.tiles - x) < 1.2 * k && it.y.tiles - y in -0.4..1.9 } } ?: spots.first()
+                if (labels.none { abs(it.first - x) < 2.8 * k && abs(it.second - y) < 0.7 * k }) {
+                    pill(x, y, if (me == Runner.MIST.ordinal && b.usesLeft < Runner.MIST.uses) "Fog again" else CALLS[me], TINTS[me], "#fff")
+                    labels += x to y
+                }
+            }
+            if (s.kind == Stop.Kind.LIGHT && !ready) at(s.at.x.tiles, s.at.y.tiles - 1.45 - if (calm) 0.0 else abs(sin(time * 4)) * 0.28) { arrow() }
+        }
+        return labels
+    }
+
     /** A tick over every lantern that an earlier runner is going to light, in that runner's color. */
     private fun Pen.promised(f: Frame, before: Frame?) {
         if (before == null) return
@@ -349,7 +439,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
     }
 
     /** Which plate opens which gate. Returns where it put the labels. */
-    private fun Pen.pairs(m: GameMap): List<Pair<Double, Double>> {
+    private fun Pen.pairs(m: GameMap, both: Boolean = true): List<Pair<Double, Double>> {
         val labels = mutableListOf<Pair<Double, Double>>()
         // Labels go below, but not on the last row, where the card would cover them.
         val low = m.height - 1.0
@@ -370,7 +460,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
                 pill(x + dx, y + dy, text, PAPER, INK)
                 labels += x + dx to y + dy
             }
-            label(plate.first, plate.second, "plate")
+            if (both) label(plate.first, plate.second, "plate")
             label(to.first, to.second, "gate")
         }
         return labels
@@ -603,7 +693,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         return house
     }
 
-    private fun Pen.ground(f: Frame, me: Int, time: Double, before: Frame? = null) {
+    private fun Pen.ground(f: Frame, me: Int, time: Double, game: Game? = null, guide: Guide? = null) {
         bridges(f)
         for (r in 0 until f.map.height) for (c in 0 until f.map.width) {
             val plate = f.map.plateAt(c, r)
@@ -641,9 +731,24 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             restore()
         }
         for ((i, l) in f.map.lights.withIndex()) if (f.takenAt[i] >= 0) glow(l.x.tiles, l.y.tiles, 1.3)
+        guide?.takeIf { game?.leads == true }?.let { guideline(f.map, it, me, time) }
+        // Where the button is wanted.
+        f.runners.getOrNull(me)?.takeIf { it.caughtAt < 0 && it.usesLeft > 0 }?.let {
+            for ((i, s) in guide?.stops.orEmpty().withIndex()) if (s.kind == Stop.Kind.PRESS && guide!!.open(i)) at(s.at.x.tiles, s.at.y.tiles) {
+                setLineDash(arrayOf(0.14, 0.12))
+                for ((color, width) in listOf("#fff" to 0.18, TINTS[me] to 0.1)) line(color, width) { oval(0.0, 0.0, 0.5, 0.36) }
+                setLineDash(arrayOf())
+                // And where a leap goes from there.
+                val to = guide.stops.getOrNull(i + 1)?.at?.takeIf { me == Runner.BOLT.ordinal && !guide.line && hypot((it.x - s.at.x).tiles, (it.y - s.at.y).tiles) < 4 } ?: return@at
+                val turn = atan2((to.y - s.at.y).toDouble(), (to.x - s.at.x).toDouble())
+                val far = hypot((to.x - s.at.x).tiles, (to.y - s.at.y).tiles)
+                rotate(turn)
+                for (k in 0..2) at(0.9 + (far - 1.5) * k / 2, 0.0) { inked(TINTS[me], 0.05) { corners(-0.16, -0.24, 0.22, 0.0, -0.16, 0.24, -0.04, 0.0) } }
+            }
+        }
         if (me >= 0) {
-            reach(f, me, before)
-            aim(f, me, time)
+            reach(f, me, game?.before)
+            aim(f, me, time, game?.learning == true)
         }
         f.runners.getOrNull(me)?.let { b ->
             val pulse = 0.04 * sin(time * 6)
@@ -664,15 +769,17 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
             globalAlpha = ((ALMOST - far) / (ALMOST - 1)).coerceIn(0.0, 1.0) * 0.9
             // Whoever is caught or has no match gets no ring, so one always means: come this close.
             setLineDash(arrayOf(0.02, 0.24))
-            for ((color, width) in listOf(INK to 0.17, GLOW to 0.1)) line(color, width) { oval(l.x.tiles, l.y.tiles - LANTERN_HEIGHT.tiles / 2, r, r + LANTERN_HEIGHT.tiles / 2) }
+            for ((color, width) in listOf(INK to 0.17, GLOW to 0.1)) line(color, width) { oval(l.x.tiles, l.y.tiles - LANTERN_HEIGHT.tiles / 2, r - FEET, r - FEET + LANTERN_HEIGHT.tiles / 2) }
             setLineDash(arrayOf())
             globalAlpha = 1.0
         }
     }
 
     /** Shows what the button would do: a bridge about to be, a landing, a plate that wants a brick. */
-    private fun Pen.aim(f: Frame, me: Int, time: Double) {
+    private fun Pen.aim(f: Frame, me: Int, time: Double, learning: Boolean) {
         val who = Runner.entries[me]
+        // Two looks at once are one too many for a newcomer, and one dummy is enough.
+        if (learning && who == Runner.JIG && f.runners[me].usesLeft < who.uses) return
         // A leap over plain floor needs no telling.
         if (who == Runner.BOLT && f.aim.none { overSky(f, it) }) return
         globalAlpha = 0.65 + 0.3 * sin(time * 9)
@@ -740,7 +847,7 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
     }
 
     /** Everything that stands up, from the back row to the front. */
-    private fun Pen.standing(f: Frame, time: Double, earlier: Frame? = null, part: Double = 1.0) {
+    private fun Pen.standing(f: Frame, time: Double, earlier: Frame? = null, part: Double = 1.0, me: Int = -1) {
         val m = f.map
         val things = mutableListOf<Pair<Double, Pen.() -> Unit>>()
         fun put(x: Double, y: Double, draw: Pen.() -> Unit) {
@@ -763,20 +870,28 @@ class Stage(private val canvas: HTMLCanvasElement, private val room: HTMLElement
         }
         for (w in f.weights) put(w.x.tiles, w.y.tiles + 0.2) { weight() }
         for (d in f.decoys) things += d.y.tiles + 0.5 to { at(d.x.tiles, d.y.tiles + 0.2) { at(0.0, 0.0, FIGURE) { decoy(time, d.left / 60.0) } } }
-        for (b in f.runners) put(way(earlier?.runners?.get(b.who)?.x, b.x, part), way(earlier?.runners?.get(b.who)?.y, b.y, part) + 0.22) {
-            val out = b.caughtAt >= 0
-            val air = when {
-                b.leap > 0 -> sin(PI * b.leap / LEAP_TICKS) * 0.8
-                f.asleep && !b.moving -> abs(sin(f.tick * 0.12 + b.who)) * 0.3
-                else -> 0.0
-            }
-            if (out) globalAlpha = 0.38
-            at(0.0, 0.0, FIGURE) { runner(b.who, b.facing, f.tick * 0.34 + b.who, b.moving, air) }
-            globalAlpha = 1.0
-            if (!out && b.seen > 0) at(0.0, -1.45) { alarm(b.seen.toDouble() / CATCH_TICKS) }
+        for (b in f.runners) {
+            val x = way(earlier?.runners?.get(b.who)?.x, b.x, part)
+            val y = way(earlier?.runners?.get(b.who)?.y, b.y, part) + 0.22
+            // Nobody hides the runner being played.
+            val row = if (b.who != me) y else f.runners.filter { abs(it.x - b.x) < TILE && abs(it.y - b.y) < TILE }.maxOf { it.y.tiles } + 0.23
+            things += row to { at(x, y) { figure(f, b) } }
         }
         things.sortBy { it.first }
         for ((_, draw) in things) draw()
+    }
+
+    private fun Pen.figure(f: Frame, b: Frame.Runner) {
+        val out = b.caughtAt >= 0
+        val air = when {
+            b.leap > 0 -> sin(PI * b.leap / LEAP_TICKS) * 0.8
+            f.asleep && !b.moving -> abs(sin(f.tick * 0.12 + b.who)) * 0.3
+            else -> 0.0
+        }
+        if (out) globalAlpha = 0.38
+        at(0.0, 0.0, FIGURE) { runner(b.who, b.facing, f.tick * 0.34 + b.who, b.moving, air) }
+        globalAlpha = 1.0
+        if (!out && b.seen > 0) at(0.0, -1.45) { alarm(b.seen.toDouble() / CATCH_TICKS) }
     }
 
     /** The runner being played and dark lanterns show through fog, at least as an outline of themselves. */
